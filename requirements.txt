@@ -1,0 +1,12 @@
+geopandas>=1.0
+pyogrio>=0.9
+pyproj>=3.6
+shapely>=2.0
+pandas>=2.0
+numpy>=1.26
+requests>=2.31
+pymupdf>=1.24
+rank-bm25>=0.2.2
+folium>=0.17
+matplotlib>=3.8
+pytest>=8

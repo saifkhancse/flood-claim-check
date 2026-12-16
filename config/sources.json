@@ -1,0 +1,23 @@
+{
+  "_note": "Every external input, with licence. OPW flood layers are CC BY-NC-ND 4.0: download them yourself, never commit or redistribute them or derived copies.",
+  "flood_layers": {
+    "river_current":   {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_f_c.zip", "licence": "CC BY-NC-ND 4.0", "publisher": "OPW (floodinfo.ie)"},
+    "river_mrfs":      {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_f_m.zip", "licence": "CC BY-NC-ND 4.0", "publisher": "OPW (floodinfo.ie)"},
+    "river_hefs":      {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_f_h.zip", "licence": "CC BY-NC-ND 4.0", "publisher": "OPW (floodinfo.ie)"},
+    "coastal_current": {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_c_c.zip", "licence": "CC BY-NC-ND 4.0", "publisher": "OPW (floodinfo.ie)"},
+    "coastal_mrfs":    {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_c_m.zip", "licence": "CC BY-NC-ND 4.0", "publisher": "OPW (floodinfo.ie)"},
+    "coastal_hefs":    {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_c_h.zip", "licence": "CC BY-NC-ND 4.0", "publisher": "OPW (floodinfo.ie)"},
+    "afa_boundaries":  {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/cfram_area_for_further_assessment_boundaries.zip", "licence": "CC BY 4.0", "publisher": "OPW (floodinfo.ie)"}
+  },
+  "gazetteer": {
+    "geonames_ie": {"url": "https://download.geonames.org/export/dump/IE.zip", "licence": "CC BY 4.0", "publisher": "GeoNames"}
+  },
+  "boundaries": {
+    "local_authorities": {"url": "https://data-osi.opendata.arcgis.com/api/download/v1/items/ed592af6f0444bf1b0becdb5925f9477/geojson?layers=0", "file": "local_authorities_2024.geojson", "licence": "CC BY 4.0", "publisher": "Tailte Eireann (Local Authorities, National Statutory Boundaries, Ungeneralised 2024)"},
+    "cso_urban_areas": {"url": "https://data-osi.opendata.arcgis.com/api/download/v1/items/8e526e870da5496994fb3cf2f98a02c2/geojson?layers=0", "file": "cso_urban_areas_2022.geojson", "licence": "CC BY 4.0", "publisher": "Tailte Eireann and CSO (Urban Areas 2022, Ungeneralised)"}
+  },
+  "plans": {
+    "cork_county_cap": {"url": "https://www.corkcoco.ie/sites/default/files/2024-02/cork-county-council-climate-action-plan-2024-2029.pdf", "licence": "public council document", "publisher": "Cork County Council"},
+    "dublin_city_cap": {"url": "https://www.dublincity.ie/sites/default/files/2024-06/final-cap-2024-2029.pdf", "licence": "public council document", "publisher": "Dublin City Council"}
+  }
+}

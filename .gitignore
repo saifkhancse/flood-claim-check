@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# all downloaded data stays local (OPW layers are CC BY-NC-ND, no redistribution)
+data/
+outputs/
+*.zip
+*.log
+*.egg-info/

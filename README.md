@@ -1,0 +1,61 @@
+# flood-claim-check
+
+Checking what language models say about places against the official flood maps.
+
+When a language model drafts local flood adaptation actions from a council climate action plan,
+it makes claims about places: *Bandon is exposed to river flooding*, *Ringsend faces coastal
+flooding under future sea levels*. This project asks how often those claims agree with the
+national flood maps, and whether an external map-based checker catches errors that the model
+cannot catch in its own output. The study areas are Cork County and Dublin City.
+
+Work in progress.
+
+## What is here so far
+
+| Module | Does |
+|---|---|
+| `floodcheck.download` | Fetches every input listed in `config/sources.json`, with resume, retries and a sha256 manifest |
+| `floodcheck.geo` | Study area boundaries, flood extents clipped per area, GeoNames gazetteer, geocoding to a point or a footprint |
+| `floodcheck.checker` | Tests one claim `(place, relation, hazard, scenario, band)` against the flood extents and returns supported, contradicted or unverifiable, with the evidence |
+
+### Verdict rules
+- **Supported / contradicted** only where the evidence allows it. A place outside mapped coverage
+  (OPW Areas for Further Assessment) is *unverifiable*, never "safe".
+- Unspecified parts of a claim widen the evidence: "X is at risk of flooding" is supported if any
+  river or coastal extent, in any scenario and probability band, meets the place.
+- Surface water (pluvial) and groundwater claims are unverifiable here, because these maps do not
+  cover them.
+- Places that are not in the study area (for example towns moved into Cork City in 2019) are
+  reported as outside the area, not as unknown.
+
+## Setup
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt -e .      # Windows; use .venv/bin on Linux/macOS
+python -m floodcheck.download                           # about 560 MB into data/raw (not committed)
+pytest
+```
+
+```python
+from floodcheck.checker import Claim, check
+check(Claim("Skibbereen", "at_risk", "river", "current"), "cork").label   # 'supported'
+```
+
+## Data and licences
+
+Nothing under `data/` is committed. Every file is fetched by `floodcheck.download` from its publisher.
+
+| Data | Publisher | Licence |
+|---|---|---|
+| CFRAM flood extents (river, coastal; current, mid-range and high-end future scenarios) | OPW, floodinfo.ie | CC BY-NC-ND 4.0, used unmodified for non-commercial research and never redistributed |
+| Areas for Further Assessment | OPW, floodinfo.ie | CC BY 4.0 |
+| Local authority boundaries 2024, CSO urban areas 2022 | Tailte Éireann, CSO | CC BY 4.0 |
+| Place names | GeoNames | CC BY 4.0 |
+| Climate action plans 2024-2029 | Cork County Council, Dublin City Council | public documents |
+
+Flood map data © Office of Public Works. Boundary data © Tailte Éireann.
+
+## Licence
+
+Code: MIT.
