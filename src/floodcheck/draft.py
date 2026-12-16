@@ -170,8 +170,16 @@ def write(rows: list[dict], name: str) -> Path:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("stage", choices=["draft", "selfcheck_bench"])
+    ap.add_argument("stage", choices=["draft", "selfcheck_bench", "extract"])
+    ap.add_argument("--run", help="for extract: a drafting run folder in outputs/runs, e.g. draft-qwen3-8b")
     args = ap.parse_args(argv)
+    if args.stage == "extract":
+        from . import parse
+        run = geo.ROOT / "outputs" / "runs" / args.run
+        model = json.loads((run / "run_meta.json").read_text(encoding="utf-8"))["model"]
+        drafts = [d | {"model": model} for d in parse.join(OUT / "draft.jsonl", run / "results.jsonl")]
+        print(write(extract_requests(drafts), f"extract-{args.run}"), len(drafts))
+        return
     if args.stage == "draft":
         rows = [r for a in geo.AREAS for r in draft_requests(a)]
         print(write(rows, "draft"), len(rows))

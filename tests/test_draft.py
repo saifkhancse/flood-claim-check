@@ -76,3 +76,12 @@ def test_request_file_shape(tmp_path, monkeypatch):
         assert not any("{" + f + "}" in user for f in ("place", "council", "passages", "lookup"))
         assert ("[p." in user) == (r["condition"] != "c0")
         assert ("flood map lookup" in user.lower()) == (r["condition"] == "c2")
+
+
+def test_extract_ids_keep_model_and_seed():
+    drafts = [{"id": "draft-cork-c1-mallow", "area": "cork", "place": "Mallow", "condition": "c1",
+               "sample": s, "model": "qwen3-8b", "text": "1. Mallow floods."} for s in (11, 22)]
+    rows = draft.extract_requests(drafts)
+    assert [r["id"] for r in rows] == ["extract-cork-c1-mallow-qwen3-8b-s11",
+                                       "extract-cork-c1-mallow-qwen3-8b-s22"]
+    assert rows[0]["draft_model"] == "qwen3-8b" and "1. Mallow floods." in rows[0]["messages"][0]["content"]
