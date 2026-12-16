@@ -35,7 +35,7 @@ def prompt(name: str) -> str:
 def prompt_hash() -> str:
     h = hashlib.sha256()
     for p in sorted(PROMPTS.glob("*.txt")):
-        h.update(p.name.encode() + p.read_bytes())
+        h.update(p.name.encode() + p.read_text(encoding="utf-8").replace("\r\n", "\n").encode())
     return h.hexdigest()[:12]
 
 
@@ -132,11 +132,12 @@ def draft_requests(area: str) -> list[dict]:
 
 
 def extract_requests(drafts: list[dict]) -> list[dict]:
-    """drafts: rows with id, area, place, condition, model, text (the model's draft)."""
+    """drafts: joined draft generations (id, area, place, condition, sample, text) plus the
+    drafting model under "model"."""
     out = []
     for d in drafts:
         user = prompt("extract").format(place=d["place"], draft=d["text"])
-        out.append({"id": d["id"].replace("draft-", "extract-", 1) + f"-{d['model']}",
+        out.append({"id": d["id"].replace("draft-", "extract-", 1) + f"-{d['model']}-s{d['sample']}",
                     "stage": "extract", "area": d["area"], "place": d["place"],
                     "condition": d["condition"], "draft_model": d["model"],
                     "messages": [{"role": "user", "content": user}], "json": True})

@@ -20,6 +20,8 @@ Work in progress.
 | `floodcheck.bench` | Builds a benchmark of claim sentences with exact labels from the maps: true claims plus controlled perturbations (relation, place, scenario and hazard swaps, Irish and county-qualified name variants, unmapped places) |
 | `floodcheck.plans` | Splits each council climate action plan into page-anchored passages and retrieves them with BM25 |
 | `floodcheck.draft` | Builds the model requests: drafting under three conditions (C0 no plan text, C1 plan passages with page citations, C2 passages plus a flood map lookup), claim extraction, and self-verification baselines with and without plan passages. Prompts are frozen in `prompts/` and hashed into every request |
+| `floodcheck.kaggle_job` | Packs a request file into a self-contained Kaggle GPU job (vLLM, open-weight model, two T4s): drafts sampled with three fixed seeds, extraction and self-checks greedy |
+| `floodcheck.parse` | Reads outputs back: JSON recovery with every repair logged, field normalisation, a check that each extracted sentence really occurs in the draft, map verdicts per claim, page citations |
 
 ### About the benchmark
 Gold labels come from the same flood extents the checker reads, so the benchmark does not measure

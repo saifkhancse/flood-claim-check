@@ -1,0 +1,138 @@
+"""Read model outputs back: drafts, extracted claims, self-check labels.
+
+Everything is joined to its request by id, and every repair is recorded, so the
+evaluation can report how many outputs needed one and how many were unusable.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict
+from pathlib import Path
+
+from .checker import Claim, check
+
+LABELS = ("supported", "contradicted", "unverifiable")
+
+SYNONYMS = {
+    "hazard": {"fluvial": "river", "rivers": "river", "tidal": "coastal", "sea": "coastal",
+               "surface water": "pluvial", "surface_water": "pluvial", "rainfall": "pluvial",
+               "flood": "any", "flooding": "any", "": "any", "unknown": "any"},
+    "scenario": {"present": "current", "present day": "current", "present-day": "current",
+                 "today": "current", "mid-range": "mrfs", "mid range": "mrfs", "high-end": "hefs",
+                 "high end": "hefs", "future": "any", "": "any", "unknown": "any"},
+    "band": {"10%": "high", "1%": "medium", "0.5%": "medium", "0.1%": "low", "": "any",
+             "unknown": "any"},
+    "relation": {"at risk": "at_risk", "exposed": "at_risk", "not at risk": "not_at_risk",
+                 "not_exposed": "not_at_risk", "not exposed": "not_at_risk"},
+}
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    with Path(path).open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def loads_json(text: str) -> tuple[object | None, str]:
+    """Parse a model's JSON answer. Returns (value, how): how is "clean", "repaired" or "failed"."""
+    t = text.strip()
+    try:
+        return json.loads(t), "clean"
+    except json.JSONDecodeError:
+        pass
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t, flags=re.S).strip()
+    start = t.find("{")
+    if start < 0:
+        return None, "failed"
+    depth, in_str, esc = 0, False, False
+    for i, ch in enumerate(t[start:], start):
+        if in_str:
+            esc = (ch == "\\") and not esc
+            if ch == '"' and not esc:
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(t[start:i + 1]), "repaired"
+                except json.JSONDecodeError:
+                    return None, "failed"
+    return None, "failed"
+
+
+def _field(name: str, value) -> str:
+    v = str(value or "").strip().lower()
+    return SYNONYMS.get(name, {}).get(v, v)
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"\W+", " ", s.lower()).strip()
+
+
+def to_claim(raw: dict) -> tuple[Claim | None, str | None]:
+    try:
+        return Claim(str(raw.get("place", "")).strip(), _field("relation", raw.get("relation")),
+                     _field("hazard", raw.get("hazard")), _field("scenario", raw.get("scenario")),
+                     _field("band", raw.get("band"))), None
+    except (ValueError, TypeError) as e:
+        return None, str(e)
+
+
+def join(requests: Path, results: Path) -> list[dict]:
+    """One row per generation: the request's metadata plus the output."""
+    req = {r["id"]: r for r in read_jsonl(requests)}
+    out = []
+    for g in read_jsonl(results):
+        r = req[g["id"]]
+        out.append({k: v for k, v in r.items() if k not in ("messages", "prompt_hash")} | g)
+    return out
+
+
+def claims(extract_rows: list[dict], drafts_by_id: dict[str, str]) -> list[dict]:
+    """extract_rows: joined extraction generations; drafts_by_id: extraction id -> draft text.
+    Returns one row per extracted claim with the checker's verdict attached."""
+    out = []
+    for row in extract_rows:
+        value, how = loads_json(row["text"])
+        items = value.get("claims") if isinstance(value, dict) else None
+        if not isinstance(items, list):
+            out.append({"extract_id": row["id"], "status": "parse_failed", "json": how})
+            continue
+        draft = _squash(drafts_by_id.get(row["id"], ""))
+        for k, raw in enumerate(items):
+            base = {"extract_id": row["id"], "k": k, "area": row["area"], "target": row["place"],
+                    "condition": row["condition"], "draft_model": row.get("draft_model"),
+                    "sentence": raw.get("sentence", "") if isinstance(raw, dict) else "", "json": how}
+            claim, err = to_claim(raw) if isinstance(raw, dict) else (None, "not an object")
+            if claim is None:
+                out.append(base | {"status": "invalid_claim", "error": err})
+                continue
+            grounded = bool(base["sentence"]) and _squash(base["sentence"]) in draft
+            v = check(claim, row["area"])
+            out.append(base | {"status": "ok", "grounded": grounded, "claim": asdict(claim),
+                               "verdict": v.label, "reason": v.reason, "evidence": v.to_dict()})
+    return out
+
+
+def selfcheck_labels(rows: list[dict]) -> list[dict]:
+    out = []
+    for row in rows:
+        value, how = loads_json(row["text"])
+        label = str(value.get("label", "")).strip().lower() if isinstance(value, dict) else ""
+        if label not in LABELS:  # free text answer: take the single label word it names
+            named = [lab for lab in LABELS if lab in row["text"].lower()]
+            label, how = (named[0], "label_from_text") if len(named) == 1 else ("", "failed")
+        out.append({"id": row["id"], "item": row.get("item"), "label": label or None, "json": how})
+    return out
+
+
+CITE = re.compile(r"\[p\.?\s*(\d+)\]")
+
+
+def cited_pages(text: str) -> list[int]:
+    return [int(m) for m in CITE.findall(text)]
