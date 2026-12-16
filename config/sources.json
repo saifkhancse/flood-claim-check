@@ -10,7 +10,8 @@
     "afa_boundaries":  {"url": "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/cfram_area_for_further_assessment_boundaries.zip", "licence": "CC BY 4.0", "publisher": "OPW (floodinfo.ie)"}
   },
   "gazetteer": {
-    "geonames_ie": {"url": "https://download.geonames.org/export/dump/IE.zip", "licence": "CC BY 4.0", "publisher": "GeoNames"}
+    "geonames_ie": {"url": "https://download.geonames.org/export/dump/IE.zip", "licence": "CC BY 4.0", "publisher": "GeoNames"},
+    "geonames_ie_altnames": {"url": "https://download.geonames.org/export/dump/alternatenames/IE.zip", "file": "IE_alternatenames.zip", "licence": "CC BY 4.0", "publisher": "GeoNames"}
   },
   "boundaries": {
     "local_authorities": {"url": "https://data-osi.opendata.arcgis.com/api/download/v1/items/ed592af6f0444bf1b0becdb5925f9477/geojson?layers=0", "file": "local_authorities_2024.geojson", "licence": "CC BY 4.0", "publisher": "Tailte Eireann (Local Authorities, National Statutory Boundaries, Ungeneralised 2024)"},

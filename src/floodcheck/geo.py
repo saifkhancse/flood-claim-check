@@ -197,6 +197,31 @@ def gazetteer(area: str) -> gpd.GeoDataFrame:
     return gdf
 
 
+ALT_COLS = "altid geonameid lang name preferred short colloquial historic from to".split()
+
+
+@lru_cache(maxsize=1)
+def language_names(langs: tuple[str, ...] = ("ga", "en")) -> dict[str, list[str]]:
+    """geonameid -> alternate names tagged with one of the given languages."""
+    df = pd.read_csv(RAW / "gazetteer" / "IE_alternatenames" / "IE.txt", sep="\t", names=ALT_COLS,
+                     dtype=str, keep_default_na=False, quoting=3, encoding="utf-8")
+    df = df[df.lang.isin(langs) & (df.historic != "1")]
+    return df.groupby("geonameid").name.apply(lambda s: sorted(set(s))).to_dict()
+
+
+_QUALIFIER = re.compile(
+    r"\s*(,\s*(co\.?|county)\s+[a-z' -]+|,\s*(ireland|eire|cork|dublin)|\([^)]*\))\s*$", re.I)
+
+
+def strip_qualifiers(query: str) -> str:
+    """'Carrigaline, Co. Cork' -> 'Carrigaline'; 'Ringsend (Dublin 4)' -> 'Ringsend'."""
+    prev = None
+    q = query.strip()
+    while prev != q:
+        prev, q = q, _QUALIFIER.sub("", q).strip()
+    return q or query
+
+
 @lru_cache(maxsize=None)
 def name_index(area: str) -> dict[str, list[int]]:
     """Normalised name (primary, ascii and alternates) -> gazetteer row ids."""
@@ -249,7 +274,7 @@ def geocode(query: str, area: str, mode: str = "footprint") -> Place:
     polygon when the name matches one (except the single huge Dublin urban area),
     otherwise a buffer whose radius depends on the feature class.
     """
-    key = norm(query)
+    key = norm(strip_qualifiers(query))
     gaz = gazetteer(area)
     ids = name_index(area).get(key, [])
     if not ids:
@@ -270,7 +295,8 @@ def geocode(query: str, area: str, mode: str = "footprint") -> Place:
         place.footprint, place.footprint_kind = top.geometry, "point"
         return place
     ua = urban_areas(area)
-    hit = ua[(ua.key == key) & (ua.area < 5e7) & ua.contains(top.geometry)]
+    keys = {key, norm(top["name"]), norm(top["asciiname"])}  # match on the resolved place
+    hit = ua[ua.key.isin(keys) & (ua.area < 5e7) & ua.contains(top.geometry)]
     if len(hit):
         place.footprint = hit.geometry.iloc[0].intersection(area_geom(area, AREA_BUFFER_M))
         place.footprint_kind = "urban_area"

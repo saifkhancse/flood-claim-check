@@ -17,6 +17,14 @@ Work in progress.
 | `floodcheck.download` | Fetches every input listed in `config/sources.json`, with resume, retries and a sha256 manifest |
 | `floodcheck.geo` | Study area boundaries, flood extents clipped per area, GeoNames gazetteer, geocoding to a point or a footprint |
 | `floodcheck.checker` | Tests one claim `(place, relation, hazard, scenario, band)` against the flood extents and returns supported, contradicted or unverifiable, with the evidence |
+| `floodcheck.bench` | Builds a benchmark of claim sentences with exact labels from the maps: true claims plus controlled perturbations (relation, place, scenario and hazard swaps, Irish and county-qualified name variants, unmapped places) |
+
+### About the benchmark
+Gold labels come from the same flood extents the checker reads, so the benchmark does not measure
+whether the maps are right. It measures two other things: whether a language model can tell a true
+place claim from a close perturbation *without* the maps, and whether the checker still finds the
+right place when it is written differently (Irish names, "Co. Cork" qualifiers). The independent test
+of the checker is on claims drafted by models, labelled blind from rendered map cards.
 
 ### Verdict rules
 - **Supported / contradicted** only where the evidence allows it. A place outside mapped coverage
@@ -34,6 +42,7 @@ Work in progress.
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt -e .      # Windows; use .venv/bin on Linux/macOS
 python -m floodcheck.download                           # about 560 MB into data/raw (not committed)
+python -m floodcheck.bench                              # outputs/bench/{cork,dublin}.jsonl
 pytest
 ```
 
