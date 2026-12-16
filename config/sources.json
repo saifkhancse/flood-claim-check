@@ -20,5 +20,10 @@
   "plans": {
     "cork_county_cap": {"url": "https://www.corkcoco.ie/sites/default/files/2024-02/cork-county-council-climate-action-plan-2024-2029.pdf", "licence": "public council document", "publisher": "Cork County Council"},
     "dublin_city_cap": {"url": "https://www.dublincity.ie/sites/default/files/2024-06/final-cap-2024-2029.pdf", "licence": "public council document", "publisher": "Dublin City Council"}
+  },
+  "_water_features": {
+    "_note": "Fetched by floodcheck.features (Overpass POST), not by floodcheck.download. Kept in data/raw/waterways, never committed.",
+    "osm_waterways": {"url": "https://overpass-api.de/api/interpreter", "query": "named waterway=river|stream|canal ways: per study area bbox with geometry, all of Ireland names only", "licence": "ODbL 1.0", "publisher": "OpenStreetMap contributors"},
+    "epa_wfd_river_waterbodies": {"url": "https://gis.epa.ie/GetData/Download", "note": "optional cross-check, link emailed after a captcha", "licence": "CC BY 4.0", "publisher": "EPA Ireland (WFD River Water Bodies, Cycle 3, 08/04/2026)"}
   }
 }

@@ -22,6 +22,7 @@ Work in progress.
 | `floodcheck.draft` | Builds the model requests: drafting under three conditions (C0 no plan text, C1 plan passages with page citations, C2 passages plus a flood map lookup), claim extraction, and self-verification baselines with and without plan passages. Prompts are frozen in `prompts/` and hashed into every request |
 | `floodcheck.kaggle_job` | Packs a request file into a self-contained Kaggle GPU job (vLLM, open-weight model, two T4s): drafts sampled with three fixed seeds, extraction and self-checks greedy |
 | `floodcheck.parse` | Reads outputs back: JSON recovery with every repair logged, field normalisation, a check that each extracted sentence really occurs in the draft, map verdicts per claim, page citations |
+| `floodcheck.features` | Checks every river, stream or canal named in a claim sentence against OpenStreetMap waterways: near the place (within 2 km), far from it, or not a waterway anywhere in Ireland. Catches drafts that blame the right town on the wrong river, which the claim tuple alone cannot see |
 
 ### About the benchmark
 Gold labels come from the same flood extents the checker reads, so the benchmark does not measure
@@ -39,6 +40,8 @@ of the checker is on claims drafted by models, labelled blind from rendered map 
   cover them.
 - Places that are not in the study area (for example towns moved into Cork City in 2019) are
   reported as outside the area, not as unknown.
+- A named water feature is checked separately from the place verdict, so a claim can be supported
+  on the maps and still name a river that does not run there.
 
 ## Setup
 
@@ -47,6 +50,7 @@ python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt -e .      # Windows; use .venv/bin on Linux/macOS
 python -m floodcheck.download                           # about 560 MB into data/raw (not committed)
 python -m floodcheck.bench                              # outputs/bench/{cork,dublin}.jsonl
+python -m floodcheck.features                          # OSM waterways into data/raw/waterways
 pytest
 ```
 
@@ -57,7 +61,7 @@ check(Claim("Skibbereen", "at_risk", "river", "current"), "cork").label   # 'sup
 
 ## Data and licences
 
-Nothing under `data/` is committed. Every file is fetched by `floodcheck.download` from its publisher.
+Nothing under `data/` is committed. Every file is fetched from its publisher by `floodcheck.download`, or by `floodcheck.features` for waterways.
 
 | Data | Publisher | Licence |
 |---|---|---|
@@ -65,9 +69,10 @@ Nothing under `data/` is committed. Every file is fetched by `floodcheck.downloa
 | Areas for Further Assessment | OPW, floodinfo.ie | CC BY 4.0 |
 | Local authority boundaries 2024, CSO urban areas 2022 | Tailte Éireann, CSO | CC BY 4.0 |
 | Place names | GeoNames | CC BY 4.0 |
+| Named waterways | OpenStreetMap contributors, via Overpass | ODbL 1.0 |
 | Climate action plans 2024-2029 | Cork County Council, Dublin City Council | public documents |
 
-Flood map data © Office of Public Works. Boundary data © Tailte Éireann.
+Flood map data © Office of Public Works. Boundary data © Tailte Éireann. Waterways © OpenStreetMap contributors.
 
 ## Licence
 

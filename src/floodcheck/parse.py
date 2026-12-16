@@ -11,6 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .checker import Claim, check
+from .features import check_sentence
 
 LABELS = ("supported", "contradicted", "unverifiable")
 
@@ -114,8 +115,10 @@ def claims(extract_rows: list[dict], drafts_by_id: dict[str, str]) -> list[dict]
                 continue
             grounded = bool(base["sentence"]) and _squash(base["sentence"]) in draft
             v = check(claim, row["area"])
+            named = [f.to_dict() for f in check_sentence(base["sentence"], claim.place, row["area"])]
             out.append(base | {"status": "ok", "grounded": grounded, "claim": asdict(claim),
-                               "verdict": v.label, "reason": v.reason, "evidence": v.to_dict()})
+                               "verdict": v.label, "reason": v.reason, "evidence": v.to_dict(),
+                               "features": named})
     return out
 
 
