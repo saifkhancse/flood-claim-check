@@ -23,6 +23,7 @@ Work in progress.
 | `floodcheck.kaggle_job` | Packs a request file into a self-contained Kaggle GPU job (vLLM, open-weight model, two T4s): drafts sampled with three fixed seeds, extraction and self-checks greedy |
 | `floodcheck.parse` | Reads outputs back: JSON recovery with every repair logged, field normalisation, a check that each extracted sentence really occurs in the draft, map verdicts per claim, page citations |
 | `floodcheck.features` | Checks every river, stream or canal named in a claim sentence against OpenStreetMap waterways: near the place (within 2 km), far from it, or not a waterway anywhere in Ireland. Catches drafts that blame the right town on the wrong river, which the claim tuple alone cannot see |
+| `floodcheck.evaluate` | Scoring: accuracy, macro-F1 and per-label precision and recall against map gold labels, exact McNemar tests between systems on the same items, Cork to Dublin transfer gap, and per-condition rates for drafted claims (map verdicts, grounding, wrong or invented rivers, citation precision). Bootstrap intervals resample items, or whole drafts for claim rates |
 
 ### About the benchmark
 Gold labels come from the same flood extents the checker reads, so the benchmark does not measure
