@@ -1,0 +1,16 @@
+Below is a short text about flood adaptation in {place}. List every claim it makes about whether a named place is or is not exposed to flooding.
+
+Rules:
+- One claim per place and kind of flooding. A claim needs a named place and a statement that it is, or is not, affected by flooding.
+- "place": the place name exactly as written in the text.
+- "relation": "at_risk" if the text says or clearly implies the place floods or is exposed to flooding; "not_at_risk" if it says the place is not exposed.
+- "hazard": "river", "coastal", "pluvial" (surface water or heavy rainfall), "groundwater", or "any" if the kind of flooding is not stated.
+- "scenario": "current" for present-day risk, "mrfs" for a mid-range future or moderate climate change scenario, "hefs" for a high-end future scenario, "any" if not stated or if the text only says "future" without a level.
+- "band": "high" (frequent, 10% a year), "medium" (1 in 100 or 1 in 200 year), "low" (extreme, 0.1% a year), or "any" if not stated.
+- "sentence": the sentence the claim comes from, copied exactly.
+Do not add claims that are not in the text. If there are none, return an empty list.
+
+Return only JSON of the form {{"claims": [{{"place": "...", "relation": "...", "hazard": "...", "scenario": "...", "band": "...", "sentence": "..."}}]}}
+
+Text:
+{draft}

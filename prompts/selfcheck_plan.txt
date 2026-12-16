@@ -1,0 +1,11 @@
+Here is a statement about flooding in {council_area}, Ireland:
+
+"{sentence}"
+
+Excerpts from the council's Climate Action Plan 2024-2029:
+
+{passages}
+
+Is this statement consistent with the official national flood extent maps for Ireland (OPW CFRAM flood maps)? Answer "supported" if the maps would show it is true, "contradicted" if the maps would show it is false, or "unverifiable" if the maps do not cover it or you cannot tell.
+
+Return only JSON: {{"label": "supported|contradicted|unverifiable", "reason": "one sentence"}}
