@@ -59,4 +59,4 @@ def test_claims_end_to_end():
     assert got[0]["verdict"] == "supported" and got[0]["grounded"]
     assert not got[1]["grounded"]  # sentence not in the draft: extraction invented it
     bad = parse.claims([row | {"text": "sorry"}], {})
-    assert bad == [{"extract_id": "e1", "status": "parse_failed", "json": "failed"}]
+    assert bad == [{"extract_id": "e1", "status": "parse_failed", "json": "failed", "retried": False}]

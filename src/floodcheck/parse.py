@@ -102,13 +102,15 @@ def claims(extract_rows: list[dict], drafts_by_id: dict[str, str]) -> list[dict]
         value, how = loads_json(row["text"])
         items = value.get("claims") if isinstance(value, dict) else None
         if not isinstance(items, list):
-            out.append({"extract_id": row["id"], "status": "parse_failed", "json": how})
+            out.append({"extract_id": row["id"], "status": "parse_failed", "json": how,
+                        "retried": row.get("retried", False)})
             continue
         draft = _squash(drafts_by_id.get(row["id"], ""))
         for k, raw in enumerate(items):
             base = {"extract_id": row["id"], "k": k, "area": row["area"], "target": row["place"],
                     "condition": row["condition"], "draft_model": row.get("draft_model"),
-                    "sentence": raw.get("sentence", "") if isinstance(raw, dict) else "", "json": how}
+                    "sentence": raw.get("sentence", "") if isinstance(raw, dict) else "", "json": how,
+                    "retried": row.get("retried", False)}
             claim, err = to_claim(raw) if isinstance(raw, dict) else (None, "not an object")
             if claim is None:
                 out.append(base | {"status": "invalid_claim", "error": err})

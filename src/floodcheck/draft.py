@@ -158,6 +158,25 @@ def selfcheck_requests(rows: list[dict], with_plan: bool) -> list[dict]:
     return out
 
 
+def claim_id(c: dict) -> str:
+    return f"{c['extract_id']}-k{c['k']}"
+
+
+def selfcheck_draft_requests(claims: list[dict]) -> list[dict]:
+    """S0 and S1 on the claims extracted from real drafts (status ok, with a sentence), so
+    self-verification is measured on the model's own writing, not only on benchmark items."""
+    rows = [{"id": claim_id(c), "area": c["area"], "text": c["sentence"], "place": c["claim"]["place"]}
+            for c in claims if c.get("status") == "ok" and c.get("sentence")]
+    return selfcheck_requests(rows, False) + selfcheck_requests(rows, True)
+
+
+def retry_requests(requests: Path, results: Path) -> list[dict]:
+    """Requests whose greedy output hit the token cap, to run again with a larger cap."""
+    cut = {json.loads(line)["id"] for line in results.open(encoding="utf-8")
+           if json.loads(line).get("finish_reason") == "length"}
+    return [r for r in map(json.loads, requests.open(encoding="utf-8")) if r["id"] in cut]
+
+
 def write(rows: list[dict], name: str) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.jsonl"
@@ -170,9 +189,24 @@ def write(rows: list[dict], name: str) -> Path:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("stage", choices=["draft", "selfcheck_bench", "extract"])
-    ap.add_argument("--run", help="for extract: a drafting run folder in outputs/runs, e.g. draft-qwen3-8b")
+    ap.add_argument("stage", choices=["draft", "selfcheck_bench", "extract", "selfcheck_drafts", "retry"])
+    ap.add_argument("--run", help="extract: a drafting run in outputs/runs, e.g. draft-qwen3-8b; "
+                                  "selfcheck_drafts: the eval name in outputs/eval; retry: a greedy run")
+    ap.add_argument("--requests", help="retry: the request file name the run used, e.g. extract-draft-qwen3-8b")
     args = ap.parse_args(argv)
+    if args.stage == "retry":
+        rows = retry_requests(OUT / f"{args.requests}.jsonl", geo.ROOT / "outputs" / "runs" / args.run / "results.jsonl")
+        path = OUT / f"{args.requests}-retry.jsonl"
+        with path.open("w", encoding="utf-8") as f:  # keep the original prompt hash
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        print(path, len(rows))
+        return
+    if args.stage == "selfcheck_drafts":
+        src = geo.ROOT / "outputs" / "eval" / args.run / "claims.jsonl"
+        claims = [json.loads(line) for line in src.open(encoding="utf-8")]
+        print(write(selfcheck_draft_requests(claims), f"selfcheck_drafts-{args.run}"), len(claims))
+        return
     if args.stage == "extract":
         from . import parse
         run = geo.ROOT / "outputs" / "runs" / args.run

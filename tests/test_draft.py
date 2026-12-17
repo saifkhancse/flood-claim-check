@@ -85,3 +85,22 @@ def test_extract_ids_keep_model_and_seed():
     assert [r["id"] for r in rows] == ["extract-cork-c1-mallow-qwen3-8b-s11",
                                        "extract-cork-c1-mallow-qwen3-8b-s22"]
     assert rows[0]["draft_model"] == "qwen3-8b" and "1. Mallow floods." in rows[0]["messages"][0]["content"]
+
+
+def test_retry_requests_pick_cut_off_outputs(tmp_path):
+    import json
+    req, res = tmp_path / "r.jsonl", tmp_path / "o.jsonl"
+    req.write_text("".join(json.dumps({"id": i, "stage": "extract"}) + "\n" for i in "abc"))
+    res.write_text("".join(json.dumps({"id": i, "finish_reason": f}) + "\n"
+                           for i, f in [("a", "stop"), ("b", "length"), ("c", "stop")]))
+    assert [r["id"] for r in draft.retry_requests(req, res)] == ["b"]
+
+
+def test_selfcheck_draft_requests_skip_failed_claims(monkeypatch):
+    monkeypatch.setattr(draft, "passages_text", lambda area, place, k=5: ("[p. 1] text", [1]))
+    claims = [{"extract_id": "extract-x", "k": 0, "area": "cork", "status": "ok", "sentence": "Mallow floods.",
+               "claim": {"place": "Mallow"}},
+              {"extract_id": "extract-x", "status": "parse_failed"}]
+    rows = draft.selfcheck_draft_requests(claims)
+    assert [r["id"] for r in rows] == ["s0-extract-x-k0", "s1-extract-x-k0"]
+    assert "[p. 1] text" in rows[1]["messages"][0]["content"]

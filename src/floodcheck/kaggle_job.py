@@ -26,6 +26,9 @@ MODELS = {
     "qwen3-8b": ("Qwen/Qwen3-8B", {"dtype": "half", "tensor_parallel_size": 2, "max_model_len": 8192}),
     "qwen3-14b-awq": ("Qwen/Qwen3-14B-AWQ", {"dtype": "half", "quantization": "awq",
                                              "tensor_parallel_size": 2, "max_model_len": 8192}),
+    # second drafting family, Apache 2.0, not gated on the hub
+    "granite-3.3-8b": ("ibm-granite/granite-3.3-8b-instruct", {"dtype": "half", "tensor_parallel_size": 2,
+                                                              "max_model_len": 8192}),
 }
 DRAFT_SEEDS = (11, 22, 33)
 DRAFT_SAMPLING = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_tokens": 900}
@@ -95,7 +98,7 @@ print(json.dumps(meta), flush=True)
 VLLM_VERSION = "0.35.0"  # Kaggle image is Python 3.13 (Dec 2026); 0.10.x needs <3.13
 
 
-def build(requests: Path, model: str) -> Path:
+def build(requests: Path, model: str, max_tokens: int | None = None) -> Path:
     rows = [json.loads(line) for line in requests.open(encoding="utf-8")]
     stages = {r["stage"].split("_")[0] for r in rows}
     stage = requests.stem
@@ -103,12 +106,13 @@ def build(requests: Path, model: str) -> Path:
     if len(hashes) != 1:
         raise ValueError(f"mixed prompt versions in {requests}: {hashes}")
     hub, kw = MODELS[model]
+    greedy = GREEDY | ({"max_tokens": max_tokens} if max_tokens else {})
     payload = base64.b64encode(gzip.compress("\n".join(json.dumps(
         {k: r[k] for k in ("id", "stage", "messages")}, ensure_ascii=False) for r in rows).encode("utf-8"))).decode()
     code = TEMPLATE
     for k, v in {"__PAYLOAD__": repr(payload), "__SMOKE_N__": str(SMOKE_N), "__HUB__": hub,
                  "__VLLM_KW__": repr(kw), "__SEEDS__": repr(DRAFT_SEEDS), "__DRAFT__": repr(DRAFT_SAMPLING),
-                 "__GREEDY__": repr(GREEDY), "__STAGE__": stage, "__MODEL__": model,
+                 "__GREEDY__": repr(greedy), "__STAGE__": stage, "__MODEL__": model,
                  "__PHASH__": hashes.pop(), "__VLLM__": VLLM_VERSION}.items():
         code = code.replace(k, v)
     out = JOBS / f"{stage}-{model}"
@@ -125,8 +129,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("requests", type=Path)
     ap.add_argument("--model", choices=sorted(MODELS), default="qwen3-8b")
+    ap.add_argument("--max-tokens", type=int, help="greedy output cap (retries of cut-off outputs)")
     a = ap.parse_args(argv)
-    build(a.requests, a.model)
+    build(a.requests, a.model, a.max_tokens)
 
 
 if __name__ == "__main__":
