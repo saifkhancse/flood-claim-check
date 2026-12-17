@@ -28,6 +28,29 @@ AREAS = {
     "dublin": {"council": "DUBLIN CITY COUNCIL", "label": "Dublin City"},
 }
 
+# Extra councils for training a drafter against the checker (see reward.py). Split by council
+# so training never touches the study areas: train councils share no border with Cork County,
+# Dublin City or Limerick; dev councils pick training settings; limerick is a sealed external test.
+RL_AREAS = {
+    **{k: {"council": c, "label": l, "split": "train"} for k, c, l in [
+        ("galway_county", "GALWAY COUNTY COUNCIL", "Galway County"),
+        ("mayo", "MAYO COUNTY COUNCIL", "Mayo"),
+        ("donegal", "DONEGAL COUNTY COUNCIL", "Donegal"),
+        ("sligo", "SLIGO COUNTY COUNCIL", "Sligo"),
+        ("wexford", "WEXFORD COUNTY COUNCIL", "Wexford"),
+        ("louth", "LOUTH COUNTY COUNCIL", "Louth"),
+        ("wicklow", "WICKLOW COUNTY COUNCIL", "Wicklow"),
+        ("kilkenny", "KILKENNY COUNTY COUNCIL", "Kilkenny"),
+        ("westmeath", "WESTMEATH COUNTY COUNCIL", "Westmeath"),
+        ("offaly", "OFFALY COUNTY COUNCIL", "Offaly"),
+    ]},
+    "meath": {"council": "MEATH COUNTY COUNCIL", "label": "Meath", "split": "dev"},
+    "kildare": {"council": "KILDARE COUNTY COUNCIL", "label": "Kildare", "split": "dev"},
+    "limerick": {"council": "LIMERICK CITY AND COUNTY COUNCIL", "label": "Limerick City and County",
+                 "split": "test"},
+}
+ALL_AREAS = {**AREAS, **RL_AREAS}
+
 HAZARDS = {"river": "f", "coastal": "c"}
 SCENARIOS = {"current": "c", "mrfs": "m", "hefs": "h"}
 # OPW probability bands. River medium is 1% AEP, coastal medium is 0.5% AEP.
@@ -61,7 +84,7 @@ def study_area(area: str) -> gpd.GeoDataFrame:
     cache = INTERIM / area / "boundary.gpkg"
     if cache.exists():
         return gpd.read_file(cache)
-    council = AREAS[area]["council"]
+    council = ALL_AREAS[area]["council"]
     la = gpd.read_file(RAW / "boundaries" / "local_authorities_2024.geojson",
                        columns=["ENG_NAME_VALUE"],
                        where=f"ENG_NAME_VALUE = '{council}'")
