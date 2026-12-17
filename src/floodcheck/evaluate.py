@@ -155,6 +155,13 @@ def draft_eval(drafts: list[dict]) -> dict:
         for lab in ("far", "unknown"):
             res[f"feature_{lab}"] = bootstrap_ci(ds, lambda xs, lab=lab: _rate(
                 xs, lambda d: sum(f["label"] == lab for f in feats(d)), lambda d: len(feats(d))))
+        efeats = lambda d: [f for f in feats(d) if f.get("epa_label")]  # noqa: E731
+        res["features_with_epa"] = sum(len(efeats(d)) for d in ds)
+        if res["features_with_epa"]:
+            res["feature_far_epa"] = bootstrap_ci(ds, lambda xs: _rate(
+                xs, lambda d: sum(f["epa_label"] == "far" for f in efeats(d)), lambda d: len(efeats(d))))
+            res["osm_epa_agree"] = bootstrap_ci(ds, lambda xs: _rate(
+                xs, lambda d: sum(f["epa_label"] == f["label"] for f in efeats(d)), lambda d: len(efeats(d))))
         res["supported_but_wrong_feature"] = sum(
             1 for d in ds for c in ok(d)
             if c["verdict"] == "supported" and any(f["label"] != "near" for f in c.get("features", [])))

@@ -22,7 +22,7 @@ Work in progress.
 | `floodcheck.draft` | Builds the model requests: drafting under three conditions (C0 no plan text, C1 plan passages with page citations, C2 passages plus a flood map lookup), claim extraction, and self-verification baselines with and without plan passages. Prompts are frozen in `prompts/` and hashed into every request |
 | `floodcheck.kaggle_job` | Packs a request file into a self-contained Kaggle GPU job (vLLM, open-weight model, two T4s): drafts sampled with three fixed seeds, extraction and self-checks greedy |
 | `floodcheck.parse` | Reads outputs back: JSON recovery with every repair logged, field normalisation, a check that each extracted sentence really occurs in the draft, map verdicts per claim, page citations |
-| `floodcheck.features` | Checks every river, stream or canal named in a claim sentence against OpenStreetMap waterways: near the place (within 2 km), far from it, or not a waterway anywhere in Ireland. Catches drafts that blame the right town on the wrong river, which the claim tuple alone cannot see |
+| `floodcheck.features` | Checks every river, stream or canal named in a claim sentence against OpenStreetMap waterways: near the place (within 2 km), far from it, or not a waterway anywhere in Ireland. Catches drafts that blame the right town on the wrong river, which the claim tuple alone cannot see. When the EPA river water bodies are downloaded, the same rule runs on them too and the scores report how often the two sources agree |
 | `floodcheck.evaluate` | Scoring: accuracy, macro-F1 and per-label precision and recall against map gold labels, exact McNemar tests between systems on the same items, Cork to Dublin transfer gap, and per-condition rates for drafted claims (map verdicts, grounding, wrong or invented rivers, citation precision). Bootstrap intervals resample items, or whole drafts for claim rates |
 
 ### About the benchmark
@@ -52,6 +52,8 @@ python -m venv .venv
 python -m floodcheck.download                           # about 560 MB into data/raw (not committed)
 python -m floodcheck.bench                              # outputs/bench/{cork,dublin}.jsonl
 python -m floodcheck.features                          # OSM waterways into data/raw/waterways
+# optional: EPA WFD river water bodies (cycle 3). Request the link at gis.epa.ie/GetData/Download,
+# then unzip it into data/raw/waterways/epa/
 pytest
 ```
 
@@ -71,9 +73,10 @@ Nothing under `data/` is committed. Every file is fetched from its publisher by 
 | Local authority boundaries 2024, CSO urban areas 2022 | Tailte Éireann, CSO | CC BY 4.0 |
 | Place names | GeoNames | CC BY 4.0 |
 | Named waterways | OpenStreetMap contributors, via Overpass | ODbL 1.0 |
+| River water bodies (optional) | Environmental Protection Agency, WFD cycle 3 | CC BY 4.0 |
 | Climate action plans 2024-2029 | Cork County Council, Dublin City Council | public documents |
 
-Flood map data © Office of Public Works. Boundary data © Tailte Éireann. Waterways © OpenStreetMap contributors.
+Flood map data © Office of Public Works. Boundary data © Tailte Éireann. Waterways © OpenStreetMap contributors. River water bodies © Environmental Protection Agency.
 
 ## Licence
 

@@ -35,3 +35,18 @@ def test_mentions_skip_articles_and_lowercase_rivers():
 ])
 def test_check_sentence(sentence, place, area, expect):
     assert [c.label for c in F.check_sentence(sentence, place, area)] == expect
+
+
+def test_epa_key_drops_segment_code_and_qualifier():
+    assert F.epa_key("SILVER (KILCORMAC)_050") == "silver"
+    assert F.epa_key("BALLYBOY STREAM_010") == "ballyboy"
+    assert F.epa_key("TOLKA_060") == "tolka"
+
+
+@pytest.mark.skipif(not F.EPA_SHP.exists(), reason="EPA water bodies not downloaded")
+@needs_osm
+def test_epa_agrees_on_known_cases():
+    far = F.check_sentence("Flooding from the River Bandon affects Bantry.", "Bantry", "cork")[0]
+    near = F.check_sentence("The Bandon River floods Bandon.", "Bandon", "cork")[0]
+    assert (far.epa_label, near.epa_label) == ("far", "near")
+    assert near.epa_name.startswith("BANDON")

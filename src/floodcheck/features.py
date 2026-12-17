@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import warnings
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -32,6 +33,9 @@ HEADERS = {"User-Agent": "flood-claim-check/0.1 (research prototype)"}
 KINDS = "river|stream|canal"
 NEAR_M = 2000  # a named river further than this from the place footprint is "far"
 FETCH_BUFFER_M = 5000
+# Optional second source: EPA WFD river water bodies, cycle 3 (CC BY 4.0). The download link
+# is emailed after a form at gis.epa.ie/GetData/Download; unzip it into data/raw/waterways/epa.
+EPA_SHP = DIR / "epa" / "WFD_RiverWaterbodies_08042026" / "WFD_RiverWaterbodiesActive_Cycle3.shp"
 
 _GENERIC = re.compile(r"\b(river|stream|canal|abhainn|an|the)\b")
 _BRACKET = re.compile(r"\(.*?\)")
@@ -115,6 +119,31 @@ def lines(area: str) -> gpd.GeoDataFrame:
     return gdf[gdf.intersects(geo.area_geom(area, FETCH_BUFFER_M))].reset_index(drop=True)
 
 
+def epa_key(name: str) -> str:
+    """EPA water body names carry a segment code and sometimes a qualifier:
+    "SILVER (KILCORMAC)_050" -> "silver"."""
+    return key(re.sub(r"_\d+$", "", str(name or "")))
+
+
+@lru_cache(maxsize=1)
+def _epa_all() -> gpd.GeoDataFrame | None:
+    if not EPA_SHP.exists():
+        return None
+    with warnings.catch_warnings():  # the file stores measured lines; the M values are not used
+        warnings.simplefilter("ignore", UserWarning)
+        gdf = gpd.read_file(EPA_SHP, columns=["EU_CD", "NAME"]).to_crs(geo.CRS)
+    gdf["key"] = gdf.NAME.map(epa_key)
+    return gdf[gdf.key != ""].reset_index(drop=True)
+
+
+@lru_cache(maxsize=4)
+def epa_lines(area: str) -> gpd.GeoDataFrame | None:
+    gdf = _epa_all()
+    if gdf is None:
+        return None
+    return gdf[gdf.intersects(geo.area_geom(area, FETCH_BUFFER_M))].reset_index(drop=True)
+
+
 @lru_cache(maxsize=1)
 def national_keys() -> frozenset[str]:
     data = json.loads(fetch_national().read_text(encoding="utf-8"))
@@ -128,26 +157,45 @@ class FeatureCheck:
     label: str  # near | far | unknown
     distance_m: float | None = None
     osm_name: str | None = None
+    epa_label: str | None = None  # same rule on the EPA water bodies; None when not downloaded
+    epa_distance_m: float | None = None
+    epa_name: str | None = None
 
     def to_dict(self) -> dict:
+        r = lambda d: None if d is None else round(d)  # noqa: E731
         return {"mention": self.mention, "key": self.key, "label": self.label,
-                "distance_m": None if self.distance_m is None else round(self.distance_m),
-                "osm_name": self.osm_name}
+                "distance_m": r(self.distance_m), "osm_name": self.osm_name,
+                "epa_label": self.epa_label, "epa_distance_m": r(self.epa_distance_m),
+                "epa_name": self.epa_name}
+
+
+def _nearest_named(gdf: gpd.GeoDataFrame, k: str, shape, name_col: str):
+    found = gdf[gdf.key == k]
+    if shape is None or not len(found):
+        return None
+    d = found.distance(shape)
+    i = d.idxmin()
+    return ("near" if d[i] <= NEAR_M else "far"), float(d[i]), found.loc[i, name_col]
+
+
+def _epa(k: str, shape, area: str) -> tuple[str | None, float | None, str | None]:
+    local = epa_lines(area)
+    if local is None:
+        return None, None, None
+    hit = _nearest_named(local, k, shape, "NAME")
+    if hit:
+        return hit
+    return ("far" if k in set(_epa_all().key) else "unknown"), None, None
 
 
 def check_feature(mention: str, place: geo.Place, area: str) -> FeatureCheck:
     k = key(mention)
     shape = place.footprint if place.footprint is not None else place.point
-    found = lines(area)
-    found = found[found.key == k]
-    if shape is not None and len(found):
-        d = found.distance(shape)
-        i = d.idxmin()
-        label = "near" if d[i] <= NEAR_M else "far"
-        return FeatureCheck(mention, k, label, float(d[i]), found.loc[i, "name"])
-    if k in national_keys():
-        return FeatureCheck(mention, k, "far")
-    return FeatureCheck(mention, k, "unknown")
+    epa = _epa(k, shape, area)
+    hit = _nearest_named(lines(area), k, shape, "name")
+    if hit:
+        return FeatureCheck(mention, k, *hit, *epa)
+    return FeatureCheck(mention, k, "far" if k in national_keys() else "unknown", None, None, *epa)
 
 
 def check_sentence(sentence: str, place_query: str, area: str) -> list[FeatureCheck]:
@@ -162,7 +210,9 @@ def check_sentence(sentence: str, place_query: str, area: str) -> list[FeatureCh
 
 def main(argv: list[str] | None = None) -> int:
     for area in geo.AREAS:
-        print(area, len(lines(area)), "named waterway lines")
+        epa = epa_lines(area)
+        print(area, len(lines(area)), "named OSM waterway lines,",
+              "EPA not downloaded" if epa is None else f"{len(epa)} EPA river water bodies")
     print("national names", len(national_keys()))
     return 0
 
