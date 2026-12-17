@@ -77,3 +77,42 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
 ## Log
 
 * 17 Dec: r1 replaced by r2 after the trivial-policy probes, before any training run.
+* 17 Dec: same probes on the dev councils (Meath, Kildare, 21 towns): r1 gives "target at risk"
+  +1.04 against +1.50 for an oracle; r2 gives +0.05 against +0.66. Confirms the switch. Two
+  things to watch: dev has only 21 towns, not 80 (few covered towns that are not exposed), and
+  where b is near 1 (Kildare 0.98) a true "at risk" pays little, so most of the signal there
+  comes from avoiding wrong claims.
+* 17 Dec: graded exposure. In every training county 89 to 100% of mapped places count
+  as "at risk", because the checker's rule is "the footprint touches a flood extent" (at least
+  500 m2) and the maps were only drawn where flooding was expected. Changes, all before training:
+  1. Tables now keep, for each place and each of the 18 map layers, the share of the footprint
+     under that layer. They are rebuilt on a Kaggle CPU session from the publishers' own
+     downloads (sha256 checked against ours). "exposed" under the old rule must match the old
+     tables on every key, or the tables are not used.
+  2. Graded "at risk": a place counts as exposed to a layer when at least min_frac of its
+     footprint is under it. Rule for min_frac, fixed now, before the graded tables are seen:
+     from the grid 0.01, 0.02, 0.05, 0.10, 0.20, take the value whose pooled base rate on the
+     dev councils (Meath and Kildare, river, any scenario) is closest to 0.5; ties go to the
+     smaller value. Cork, Dublin and Limerick play no part in choosing it.
+  3. The first run's Cork and Dublin labels are re-scored under the graded rule as well, and
+     both versions are reported, so every comparison uses one checker.
+  4. Training prompts: the maps cover only about 200 distinct places in the training counties,
+     so the 40-towns-per-county plan was not possible (72 prompts). Now every mapped place gets
+     the C0 prompt plus one focused variant (present-day or future), and each county gets two
+     to four county-level prompts (prompts/rl/). Train 426, dev 140. Test prompts unchanged:
+     Cork and Dublin 108, Limerick 12 (not 24: only 12 Limerick towns pass the town filter).
+* 17 Dec: graded tables back from Kaggle (CPU). All 15 councils match the old tables on every key
+  under the old rule; OPW, OSi and CSO files match our sha256, GeoNames differs (it republishes
+  daily) but every key still matches. Rule applied on dev: base rate 0.93, 0.93, 0.86, 0.76,
+  0.50 for 0.01 to 0.20, so min_frac = 0.20. Training councils now span 0.10 to 0.62 (Westmeath
+  0.00). The claim block now says what "at risk" means (about a fifth or more of the place in
+  the mapped extent), the same for every model and run.
+  First-run labels under the graded rule: 654 of 1,028 supported claims become contradicted.
+  The first run's C2 prompts gave map facts under the touch rule, so the first-run comparison
+  stays on the touch rule; graded numbers are reported next to it, not instead of it.
+* 17 Dec: trivial-policy probes again, dev councils, graded rule (0.20), 67 mapped places.
+  r2: every target "at risk" -0.35, every target "not at risk" +0.04, four random places "at
+  risk" -0.23, four places labelled from the map +4.09. r1 would pay +0.24 for saying "not at
+  risk" every time, so r2 stays the main reward and r1 stays an ablation. Job built
+  (base + grpo:1): payload has train and dev tables only, no Cork, Dublin or Limerick tables.
+  GPU runs wait for the Kaggle quota reset on 19 Dec.

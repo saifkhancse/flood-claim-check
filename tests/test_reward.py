@@ -127,3 +127,21 @@ def test_r2_rewards_knowledge_and_places_add_up():
     one = rw.score(_block([("Ballina", "at risk")]).replace(" and Crossmolina", ""), CHK, "Ballina", rw.R2)
     wrong = rw.score(_block([("Ballina", "not at risk"), ("Crossmolina", "at risk")]), CHK, "Ballina", rw.R2)
     assert right["reward"] > one["reward"] > 0 > wrong["reward"]
+
+
+def test_graded_threshold():
+    toy = {"places": {
+        "ballina": {"status": "found", "name": "Ballina", "fcode": "PPL", "covered": True,
+                    "exposed": ["f_c_0100"], "frac": {"f_c_0100": 0.30}},
+        "crossmolina": {"status": "found", "name": "Crossmolina", "fcode": "PPL", "covered": True,
+                        "exposed": ["f_c_0100"], "frac": {"f_c_0100": 0.004}},
+        "foxford": {"status": "found", "name": "Foxford", "fcode": "PPL", "covered": True,
+                    "exposed": [], "frac": {"f_c_0100": 0.0001}}}}
+    touch = rw.TableChecker(toy, frozenset())
+    graded = rw.TableChecker(toy, frozenset(), min_frac=0.05)
+    assert touch.check("Crossmolina", "at_risk", "river", "current")[0] == "supported"
+    assert graded.check("Crossmolina", "at_risk", "river", "current")[0] == "contradicted"
+    assert graded.check("Ballina", "at_risk", "river", "current")[0] == "supported"
+    assert graded.check("Foxford", "not_at_risk", "river", "current")[0] == "supported"
+    assert abs(touch.base_rate("river", "current") - 2 / 3) < 1e-9
+    assert abs(graded.base_rate("river", "current") - 1 / 3) < 1e-9

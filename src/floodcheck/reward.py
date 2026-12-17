@@ -29,19 +29,32 @@ TABLE_DIR = Path(__file__).resolve().parents[2] / "outputs" / "rl" / "tables"
 
 
 def build_table(area: str) -> dict:
+    """One record per name in the council's name index. Found places keep, per flood layer they
+    touch, the share of their footprint under it ("frac"), so the reward can ask how much of a
+    place floods and not only whether it touches a flood extent. "exposed" keeps the checker's
+    own rule (overlap of at least MIN_OVERLAP_M2) and matches check() exactly."""
     from . import geo
-    from .checker import MIN_COVERAGE, Claim, check
+    from .checker import MIN_COVERAGE, MIN_OVERLAP_M2, _coverage, _overlap
 
+    layers = {geo.layer_key(h, s, b): geo.flood_layer(area, h, s, b) for h, s, b in geo.all_layers()}
     places = {}
     for key in geo.name_index(area):
         p = geo.geocode(key, area)
         rec = {"status": p.status}
         if p.status == "found":
-            v = check(Claim(key), area)  # every layer: hazard, scenario and band all "any"
-            rec.update(name=p.name, fcode=p.fcode, covered=v.coverage >= MIN_COVERAGE,
-                       exposed=sorted(v.exposed_layers))
+            cov, _ = _coverage(p.footprint, area)
+            exposed, frac = [], {}
+            for lk, layer in layers.items():
+                m2, f, hit = _overlap(p.footprint, layer)
+                if hit:
+                    exposed.append(lk)
+                if m2 > 0 or hit:
+                    frac[lk] = 1.0 if p.footprint.geom_type == "Point" else round(f, 4)
+            rec.update(name=p.name, fcode=p.fcode, covered=cov >= MIN_COVERAGE,
+                       exposed=sorted(exposed), frac=frac,
+                       fp_m2=round(float(p.footprint.area), 1))
         places[key] = rec
-    return {"area": area, "places": places}
+    return {"area": area, "places": places, "graded": True, "min_overlap_m2": MIN_OVERLAP_M2}
 
 
 def national_table() -> list[str]:
@@ -49,11 +62,11 @@ def national_table() -> list[str]:
     return sorted(geo.national_names())
 
 
-def write_tables(areas: list[str]) -> None:
+def write_tables(areas: list[str], force: bool = False) -> None:
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
     for a in areas:
         path = TABLE_DIR / f"{a}.json.gz"
-        if not path.exists():
+        if force or not path.exists():
             t = build_table(a)
             path.write_bytes(gzip.compress(json.dumps(t).encode("utf-8")))
             print(a, len(t["places"]), "names", flush=True)
@@ -161,18 +174,26 @@ def _layer_keys(hazard: str, scenario: str, band: str = "any") -> list[str]:
 
 
 class TableChecker:
-    def __init__(self, table: dict, national: frozenset):
+    def __init__(self, table: dict, national: frozenset, min_frac: float | None = None):
+        """min_frac None: the checker's rule (footprint touches the extent). A number: the
+        place counts as exposed to a layer only when at least that share of it is under it."""
         self.places = table["places"]
         self.national = national
+        self.min_frac = min_frac
         self._b: dict = {}
+
+    def exposed(self, rec: dict) -> set[str]:
+        if self.min_frac is None:
+            return set(rec["exposed"])
+        return {k for k, f in rec.get("frac", {}).items() if f >= self.min_frac and k in rec["exposed"]}
 
     def base_rate(self, hazard: str, scenario: str) -> float:
         """Share of covered, populated places exposed for this hazard and scenario (any band)."""
         if (hazard, scenario) not in self._b:
             keys = set(_layer_keys(hazard, scenario, "any"))
             recs = [self.places[k] for k in self.populated_keys()]
-            exp = sum(bool(keys & set(r["exposed"])) for r in recs)
-            cov = sum(bool(keys & set(r["exposed"])) or r["covered"] for r in recs)
+            exp = sum(bool(keys & self.exposed(r)) for r in recs)
+            cov = sum(bool(keys & self.exposed(r)) or r["covered"] for r in recs)
             self._b[(hazard, scenario)] = exp / cov if cov else 0.5
         return self._b[(hazard, scenario)]
 
@@ -186,7 +207,7 @@ class TableChecker:
             return "unverifiable", "place_outside_area" if key in self.national else "place_not_found"
         if rec["status"] != "found":
             return "unverifiable", f"place_{rec['status']}"
-        exposed = bool(set(_layer_keys(hazard, scenario, band)) & set(rec["exposed"]))
+        exposed = bool(set(_layer_keys(hazard, scenario, band)) & self.exposed(rec))
         if exposed:
             return ("supported" if relation == "at_risk" else "contradicted"), "footprint"
         if rec["covered"]:
@@ -299,7 +320,9 @@ def main():
     from . import geo
     ap = argparse.ArgumentParser(description="build the per-council place tables for the reward")
     ap.add_argument("areas", nargs="*", default=list(geo.ALL_AREAS))
-    write_tables(ap.parse_args().areas)
+    ap.add_argument("--force", action="store_true", help="rebuild tables that already exist")
+    a = ap.parse_args()
+    write_tables(a.areas, a.force)
 
 
 if __name__ == "__main__":

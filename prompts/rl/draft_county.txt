@@ -1,0 +1,8 @@
+Draft three flood adaptation actions for the {council} area, each for a different named town or village, focused on {focus}.
+
+For each action write two or three sentences that say:
+- what the action is and which town or village it applies to,
+- which kind of flooding it addresses (river or coastal) and whether it targets present-day risk or future climate scenarios,
+- why that place needs it.
+
+Write a numbered list and nothing else.

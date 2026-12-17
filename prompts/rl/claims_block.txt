@@ -1,3 +1,4 @@
 After the list, write a line with only the word CLAIMS. Under it, declare every statement you made about a named place being at risk or not at risk of flooding, one line each, in exactly this form:
 place: <place name> | hazard: <river, coastal, pluvial or groundwater> | scenario: <present, mid-range future, high-end future or any> | relation: <at risk or not at risk>
 Declare only places that your actions name. Use "any" for the scenario when an action does not say whether it is about present-day risk or a future scenario.
+A place is "at risk" when about a fifth or more of it lies inside the mapped flood extent for that hazard and scenario, and "not at risk" when less of it does.
