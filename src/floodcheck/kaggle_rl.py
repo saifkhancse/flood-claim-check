@@ -32,8 +32,8 @@ MIN_FRAC = 0.20  # graded "at risk" threshold, picked on the dev councils by the
 # Frozen before the first run (reward r2, docs/c2_plan.md). Smoke runs override only the step count and set sizes.
 TRAIN = {
     "max_steps": 150, "learning_rate": 5e-6, "lr_scheduler_type": "constant_with_warmup",
-    "warmup_ratio": 0.05, "per_device_train_batch_size": 8, "gradient_accumulation_steps": 4,
-    "num_generations": 8, "max_prompt_length": 1024, "max_completion_length": 768,
+    "warmup_steps": 8, "per_device_train_batch_size": 8, "gradient_accumulation_steps": 4,
+    "num_generations": 8, "max_completion_length": 768,
     "temperature": 1.0, "beta": 0.0, "weight_decay": 0.0, "max_grad_norm": 0.2,
     "logging_steps": 1, "save_strategy": "no", "report_to": "none", "optim": "adamw_8bit",
 }
@@ -105,8 +105,11 @@ if MODE == "grpo":
     dropped = sorted(k for k in t if k not in fields)
     t = {k: v for k, v in t.items() if k in fields}
     meta["grpo_args"], meta["grpo_args_dropped"] = t, dropped
-    say("dropped GRPOConfig args:", dropped)
-    args = GRPOConfig(output_dir=os.path.join(RUN, "trainer"), seed=SEED, fp16=True, bf16=False, **t)
+    if dropped:  # a setting that silently vanishes is a different experiment
+        raise SystemExit(f"GRPOConfig does not know: {dropped}")
+    bf16 = torch.cuda.is_bf16_supported(including_emulation=False)  # L4 yes, T4 no
+    meta["precision"], meta["gpu"] = ("bf16" if bf16 else "fp16"), torch.cuda.get_device_name(0)
+    args = GRPOConfig(output_dir=os.path.join(RUN, "trainer"), seed=SEED, fp16=not bf16, bf16=bf16, **t)
     trainer = GRPOTrainer(model=model, processing_class=tok, reward_funcs=[map_reward],
                           args=args, train_dataset=ds)
     t1 = time.time()
@@ -184,6 +187,7 @@ while any(p.poll() is None for _, p in procs):
 for w, p in procs:
     print(w, "exit", p.returncode, flush=True)
     print(open(os.path.join(OUT, f"stdout_{w.replace(':', '_')}.txt"), errors="replace").read()[-4000:], flush=True)
+sys.exit(max(abs(p.returncode) for _, p in procs))  # a dead worker must not look like a finished job
 '''
 
 
