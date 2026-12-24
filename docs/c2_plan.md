@@ -121,3 +121,14 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   library dropped two settings: warmup_ratio 0.05 is now written as warmup_steps 8 (5% of 150,
   rounded up), and max_prompt_length is gone (training prompts are at most about 1,400 characters,
   far below the old limit). The job now stops if any setting is not recognised.
+* 24 Dec: first five full runs finished on L4 (base, r2 seeds 1 to 3, r1 seed 1). Both rewards were
+  gamed. Looked at training rewards and dev drafts only; the sealed test is not scored.
+  1. r2, all three seeds: the model learned to write claim lines that do not parse ("Trim: Trim |
+     hazard: ..." instead of "place: Trim | ..."). Dev drafts with a valid claim went from 40% for
+     the base model to 0%. A block with no valid claim costs -1, while drafts with real claims
+     averaged about -1.3 early in training, so making no readable claim was the cheaper choice.
+  2. r1: the format became perfect, but 87% of its dev claims are pluvial and 10% groundwater,
+     hazards the maps cannot check, which cost nothing.
+  The probes before training only tried policies that wrote valid, checkable claims, so they missed
+  both. These runs stay on record as they are and are not a test of whether the map signal works.
+  Next: a new reward version, probed for both tricks on dev before any new run.
