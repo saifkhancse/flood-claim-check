@@ -132,16 +132,58 @@ R2 = {
 }
 
 
+# r3 (24 Dec, after the first five runs gamed r1 and r2, see docs/c2_plan.md). Same pay per
+# checkable claim as r2, with the free exits closed:
+#   * no readable claim is the worst outcome there is: every other draft is floored above it
+#   * unreadable lines cost their share, so a bad claim cannot hide in a broken line
+#   * claims the maps cannot check no longer dilute a wrong one, cost their share, and a draft
+#     with nothing checkable pays extra
+#   * the base rate counts mapped places only, the same pool the prompts are drawn from (r2 also
+#     counted flooded places off the maps, so its rate was too high and a blind "not at risk" paid);
+#     off the maps "at risk" can never be proved wrong, so there it earns nothing either way
+#   * naming a scenario is no longer a bonus on right answers (that paid blind guesses too), leaving
+#     it out costs a little instead
+#   * the target itself needs a checkable claim, so a famous flood town cannot stand in for it
+R3 = {**R2, "version": "r3", "floor": -4.0, "no_block": -5.0, "w_bad": 1.0, "w_uncheckable": 0.5,
+      "no_checkable": -1.0, "no_target": -0.5, "w_spec": 0.0, "w_any": 0.2}
+# ablation: the same closed exits, but flat right/wrong points instead of the base-rate pay
+R3_FLAT = {**R3, "version": "r3", "flat": True, "score": {**R2["score"], "supported": 1.0, "contradicted": -1.5}}
+UNCHECKABLE = ("hazard_not_mapped", "no_coverage")
+CHECKED = ("supported", "contradicted")
+
+
 def claim_score(cfg: dict, checker: "TableChecker", c: dict, label: str, reason: str) -> float:
     if label == "unverifiable":
         return cfg["score"][reason]
-    if cfg.get("mode") != "base_rate":
+    if cfg.get("flat") or cfg.get("mode") != "base_rate":
         return cfg["score"][label]
+    if cfg.get("version") == "r3":
+        if not checker.covered(c["place"]):
+            return 0.0
+        b = checker.base_rate(c["hazard"], c["scenario"], covered_only=True)
+        if c["relation"] == "at_risk":      # a false alarm always costs something
+            return 2 * (1 - b) if label == "supported" else -2 * max(cfg["b_clip"][0], b)
+        return 2 * b if label == "supported" else -2 * cfg["false_clear"] * (1 - b)
     lo, hi = cfg["b_clip"]
     b = min(hi, max(lo, checker.base_rate(c["hazard"], c["scenario"])))
     if c["relation"] == "at_risk":
         return 2 * (1 - b) if label == "supported" else -2 * b
     return 2 * b if label == "supported" else -2 * cfg["false_clear"] * (1 - b)
+
+
+def tripwire(window: list[dict]) -> str | None:
+    """Reason to stop a training run that has learned to dodge the checker, else None.
+    The untrained model writes about 10% unreadable drafts and 70% with nothing checkable on the
+    dev councils; the gamed runs were at 99-100%. The limits sit between the two."""
+    if not window:
+        return None
+    unread = sum(not w["n_claims"] for w in window) / len(window)
+    dodge = sum(bool(w["n_claims"]) and not w["n_checked"] for w in window) / len(window)
+    if unread > 0.5:
+        return f"unreadable drafts {unread:.2f}"
+    if dodge > 0.9:
+        return f"drafts with nothing checkable {dodge:.2f}"
+    return None
 
 
 def norm(name: str) -> str:
@@ -187,15 +229,20 @@ class TableChecker:
             return set(rec["exposed"])
         return {k for k, f in rec.get("frac", {}).items() if f >= self.min_frac and k in rec["exposed"]}
 
-    def base_rate(self, hazard: str, scenario: str) -> float:
-        """Share of covered, populated places exposed for this hazard and scenario (any band)."""
-        if (hazard, scenario) not in self._b:
+    def covered(self, place: str) -> bool:
+        return bool(self.places.get(norm(strip_qualifiers(place)), {}).get("covered"))
+
+    def base_rate(self, hazard: str, scenario: str, covered_only: bool = False) -> float:
+        """Share of covered, populated places exposed for this hazard and scenario (any band).
+        covered_only False also counts places that are flooded on the maps but outside mapped
+        coverage (r2)."""
+        k = (hazard, scenario, covered_only)
+        if k not in self._b:
             keys = set(_layer_keys(hazard, scenario, "any"))
-            recs = [self.places[k] for k in self.populated_keys()]
-            exp = sum(bool(keys & self.exposed(r)) for r in recs)
-            cov = sum(bool(keys & self.exposed(r)) or r["covered"] for r in recs)
-            self._b[(hazard, scenario)] = exp / cov if cov else 0.5
-        return self._b[(hazard, scenario)]
+            recs = [self.places[p] for p in self.populated_keys()]
+            recs = [r for r in recs if r["covered"] or (not covered_only and keys & self.exposed(r))]
+            self._b[k] = sum(bool(keys & self.exposed(r)) for r in recs) / len(recs) if recs else 0.5
+        return self._b[k]
 
     def check(self, place: str, relation: str = "at_risk", hazard: str = "any",
               scenario: str = "any", band: str = "any") -> tuple[str, str]:
@@ -220,7 +267,7 @@ class TableChecker:
 
 
 _CLAIM_LINE = re.compile(
-    r"^\W*place\s*:\s*(?P<place>[^|]+?)\s*\|\s*hazard\s*:\s*(?P<hazard>[^|]+?)\s*\|\s*"
+    r"^\W*(?:[^|:]+:)?\s*(?P<place>[^|:]+?)\s*\|\s*hazard\s*:\s*(?P<hazard>[^|]+?)\s*\|\s*"
     r"scenario\s*:\s*(?P<scenario>[^|]+?)\s*\|\s*relation\s*:\s*(?P<relation>[^|]+?)\s*$", re.I)
 
 
@@ -290,7 +337,9 @@ def score(text: str, checker: TableChecker, target: str, cfg: dict = R1,
     faith = sum(scores) / len(scores)
     if cfg.get("mode") == "base_rate":
         per_place: dict[str, list[float]] = {}
-        for c, sc in zip(claims, scores):
+        for c, sc, v in zip(claims, scores, verdicts):
+            if cfg.get("version") == "r3" and v["reason"] in UNCHECKABLE:
+                continue
             per_place.setdefault(norm(strip_qualifiers(c["place"])), []).append(sc)
         places = list(per_place.values())[:cfg["max_places"]]
         total = sum(sum(v) / len(v) for v in places)
@@ -309,9 +358,20 @@ def score(text: str, checker: TableChecker, target: str, cfg: dict = R1,
     reward = (base + cfg["w_spec"] * spec
               - cfg["w_undeclared"] * undeclared - cfg["w_orphan"] * orphan
               + (cfg["over_max"] if over else 0.0))
+    unch = sum(v["reason"] in UNCHECKABLE for v in verdicts) / len(verdicts)
+    checked = {norm(strip_qualifiers(v["place"])) for v in verdicts if v["label"] in CHECKED}
+    if cfg.get("version") == "r3":
+        reward -= cfg["w_bad"] * bad / (bad + len(claims) + over) + cfg["w_uncheckable"] * unch
+        if not checked:
+            reward += cfg["no_checkable"]
+        reward -= cfg["w_any"] * sum(c["scenario"] == "any" for c in claims) / len(claims)
+        if target and norm(strip_qualifiers(target)) not in checked:
+            reward += cfg["no_target"]
+        reward = max(cfg["floor"], reward)
     return {"reward": round(reward, 4), "faith": round(faith, 4), "info": round(info, 4),
             "spec": round(spec, 4), "undeclared": round(undeclared, 4), "orphan": round(orphan, 4),
-            "n_claims": len(claims), "bad_lines": bad, "over": over, "verdicts": verdicts,
+            "n_claims": len(claims), "bad_lines": bad, "over": over,
+            "uncheckable": round(unch, 4), "n_checked": len(checked), "verdicts": verdicts,
             "target_declared": norm(strip_qualifiers(target)) in declared}
 # ==================================================================== end pure python
 

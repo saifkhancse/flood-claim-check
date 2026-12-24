@@ -2,7 +2,7 @@
 
     python -m floodcheck.kaggle_rl --workers base grpo:1      -> outputs/kaggle_jobs/rl-base-grpo1/
     python -m floodcheck.kaggle_rl --workers grpo:2 grpo:3
-    python -m floodcheck.kaggle_rl --workers grpo:1:r1         (ablation: naive reward r1, no base-rate correction)
+    python -m floodcheck.kaggle_rl --workers grpo:1:flat       (ablation: flat right/wrong points, no base-rate correction)
 
 Each worker runs on its own T4 (Kaggle gives two). Workers:
   base           the untrained model, same 4-bit load and same generation path as the trained
@@ -29,7 +29,7 @@ DATA = geo.ROOT / "outputs" / "rl" / "data"
 HUB = "unsloth/Qwen3-4B-Instruct-2507"
 MIN_FRAC = 0.20  # graded "at risk" threshold, picked on the dev councils by the rule in docs/c2_plan.md
 
-# Frozen before the first run (reward r2, docs/c2_plan.md). Smoke runs override only the step count and set sizes.
+# Settings frozen before the first run, reward now r3 (docs/c2_plan.md). Smoke runs override only the step count and set sizes.
 TRAIN = {
     "max_steps": 150, "learning_rate": 5e-6, "lr_scheduler_type": "constant_with_warmup",
     "warmup_steps": 8, "per_device_train_batch_size": 8, "gradient_accumulation_steps": 4,
@@ -61,7 +61,7 @@ tabs = json.loads(gzip.decompress(open("tables.json.gz", "rb").read()))
 nat = frozenset(tabs.pop("__national__"))
 CHK = {a: rw.TableChecker(t, nat, CFG.get("min_frac")) for a, t in tabs.items()}
 KEYS = {a: c.populated_keys() for a, c in CHK.items()}
-R = dict(rw.R1 if VARIANT == "r1" else rw.R2)   # r1 = naive-reward ablation
+R = dict({"main": rw.R3, "flat": rw.R3_FLAT}[VARIANT])
 data = {s: [json.loads(l) for l in open(f"{s}.jsonl", encoding="utf-8")] for s in ("train", "dev", "test")}
 if SMOKE:
     data = {"train": data["train"][:16], "dev": data["dev"][:2], "test": data["test"][:4]}
@@ -89,14 +89,25 @@ if MODE == "grpo":
     ds = Dataset.from_list([{"prompt": r["messages"], "area": r["area"], "place": r["place"]}
                             for r in data["train"]]).shuffle(seed=SEED)
     parts = open(os.path.join(RUN, "reward_parts.jsonl"), "a", buffering=1)
+    from collections import deque
+    from transformers import TrainerCallback
+    recent = deque(maxlen=320)  # about ten steps of drafts
+    class Tripwire(TrainerCallback):
+        def on_step_end(self, args, state, control, **kw):
+            why = rw.tripwire(list(recent)) if state.global_step >= 30 else None
+            if why:
+                meta["stopped_early"] = f"step {state.global_step}: {why}"
+                control.should_training_stop = True
+            return control
     def map_reward(prompts, completions, area, place, **kw):
         out = []
         for c, a, p in zip(completions, area, place):
             text = c[0]["content"] if isinstance(c, list) else c
             s = rw.score(text, CHK[a], p, R, KEYS[a])
             out.append(s["reward"])
+            recent.append({"n_claims": s["n_claims"], "n_checked": s.get("n_checked", 0)})
             parts.write(json.dumps({k: s.get(k) for k in ("reward", "faith", "info", "spec", "undeclared",
-                                     "orphan", "n_claims", "bad_lines", "reason")}) + "\n")
+                                     "orphan", "n_claims", "bad_lines", "uncheckable", "n_checked", "reason")}) + "\n")
         return out
     t = dict(CFG["train"])
     if SMOKE:
@@ -111,11 +122,15 @@ if MODE == "grpo":
     meta["precision"], meta["gpu"] = ("bf16" if bf16 else "fp16"), torch.cuda.get_device_name(0)
     args = GRPOConfig(output_dir=os.path.join(RUN, "trainer"), seed=SEED, fp16=not bf16, bf16=bf16, **t)
     trainer = GRPOTrainer(model=model, processing_class=tok, reward_funcs=[map_reward],
-                          args=args, train_dataset=ds)
+                          args=args, train_dataset=ds, callbacks=[Tripwire()])
     t1 = time.time()
     trainer.train()
     meta["train_seconds"] = round(time.time() - t1, 1)
     json.dump(trainer.state.log_history, open(os.path.join(RUN, "log_history.json"), "w"))
+    if meta.get("stopped_early"):  # it is gaming the reward again: no evaluation, fail loudly
+        json.dump(meta, open(os.path.join(RUN, "run_meta.json"), "w"), indent=1)
+        say("stopped", meta["stopped_early"])
+        raise SystemExit(meta["stopped_early"])
     model.save_lora(os.path.join(RUN, "adapter"))
     lora = model.load_lora(os.path.join(RUN, "adapter"))
     say("trained", meta["train_seconds"], "s")

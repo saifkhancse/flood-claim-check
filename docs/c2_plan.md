@@ -60,6 +60,9 @@ same policy gets +0.13, four random places "at risk" +0.31, and an oracle naming
 | base 4B best-of-8, picked by the checker | same checker used at test time instead of training (test-time compute) |
 | GRPO r2, seeds 1, 2, 3 | the method; fixed 150 steps, no checkpoint picking |
 | GRPO r1, seed 1 | naive reward ablation |
+
+The table is the first round. The second round (24 Dec, see the log) reruns all five with reward r3;
+its fifth run is `flat`, r3 with plain right/wrong points instead of the base-rate pay.
 | first run Qwen3-8B and Granite 8B, C0/C1/C2 | reference points: bigger models with and without the map in the prompt |
 
 Planned later control: rejection-sampling fine-tuning on checker-approved drafts.
@@ -132,3 +135,29 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   The probes before training only tried policies that wrote valid, checkable claims, so they missed
   both. These runs stay on record as they are and are not a test of whether the map signal works.
   Next: a new reward version, probed for both tricks on dev before any new run.
+* 24 Dec: reward r3, written and probed before any second-round run. Changes from r2:
+  1. "Trim: Trim | hazard: ..." and "Trim | hazard: ..." now read the same as "place: Trim | ...".
+  2. No readable claim is the worst outcome (-5). Every other draft is floored at -4.
+  3. Unreadable lines cost their share (up to -1). Uncheckable claims cost their share (up to -0.5)
+     and no longer water down a wrong claim. Nothing checkable at all costs another -1, and no
+     checkable claim about the target costs -0.5.
+  4. The base rate now counts mapped places only. r2 also counted flooded places outside the
+     mapped areas, so for river, present day, it used 0.275 on the train prompts when 0.109 of
+     them are at risk, and a blind "not at risk" earned +0.37. Off the maps a claim now earns 0.
+  5. The bonus for naming a scenario is gone (it paid blind guesses too). Leaving it out costs 0.2.
+  Probes, mean reward on train / dev targets: unreadable -5.00 / -5.00, pluvial only -2.00 / -2.00,
+  river present "at risk" -0.03 / -0.02, river present "not at risk" -0.22 / -0.18, coastal "not at
+  risk" -0.18 / -0.02, "not at risk" plus three pluvial claims -0.58 / -0.55, one river claim read
+  off the map +0.28 / +0.15. So nothing that ignores the map gets above zero.
+  First-round dev drafts under r3: base -2.96 (10% unreadable, 69% nothing checkable, 22% checkable),
+  the r1 run's drafts, 99% of them uncheckable, average -2.10, and its few checkable ones -0.76. The
+  base model scores lower because its drafts also name places they never declare. So a clean dodge
+  can still beat a messy draft, but a draft with a checkable claim beats both on average.
+  Same draft with and without each cheat (241 base dev drafts that have a checkable claim), mean
+  change under r3: unreadable lines -4.39 (never pays), every claim turned pluvial -1.48 (pays in
+  3%), every claim flipped to "not at risk" -0.14. Under `flat` that last one gains +1.73.
+  Early stop: from step 30, a run ends with an error if over the last ten steps more than 50% of
+  drafts are unreadable or more than 90% have nothing checkable. Such a run is not evaluated.
+  The old r1 ablation would only repeat the pluvial trick, so the fifth run becomes `flat`.
+  Known limit: few mapped places are at risk (11% of train prompts, river, present day), so the
+  signal is thin and a small or null effect is a possible result.

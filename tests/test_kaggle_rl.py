@@ -16,3 +16,14 @@ def test_warmup_is_five_percent():
 def test_no_silent_failures():
     assert "raise SystemExit" in k.WORKER
     assert "sys.exit(" in k.TEMPLATE
+
+
+def test_gaming_stops_the_run():
+    assert "callbacks=[Tripwire()]" in k.WORKER
+    assert k.WORKER.index('raise SystemExit(meta["stopped_early"])') < k.WORKER.index("fast_generate(")
+
+
+def test_copied_reward_runs_alone():
+    ns = {"__name__": "rw"}
+    exec(compile(k.pure_reward_source(), "rw.py", "exec"), ns)
+    assert ns["R3"]["version"] == ns["R3_FLAT"]["version"] == "r3" and callable(ns["tripwire"])

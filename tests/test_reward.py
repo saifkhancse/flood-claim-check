@@ -145,3 +145,60 @@ def test_graded_threshold():
     assert graded.check("Foxford", "not_at_risk", "river", "current")[0] == "supported"
     assert abs(touch.base_rate("river", "current") - 2 / 3) < 1e-9
     assert abs(graded.base_rate("river", "current") - 1 / 3) < 1e-9
+
+
+def _r3(lines, text="1. Plan for Ballina.", target="Ballina", cfg=None):
+    return rw.score(text + "\nCLAIMS\n" + "\n".join(lines), CHK, target, cfg or rw.R3)
+
+
+def _line(place="Ballina", hazard="river", rel="at risk", head="place: ", scen="present"):
+    return f"{head}{place} | hazard: {hazard} | scenario: {scen} | relation: {rel}"
+
+
+def test_line_start_does_not_matter():
+    a, b, c = (_r3([_line(head=h)])["reward"] for h in ("place: ", "Ballina: ", ""))
+    assert a == b == c
+
+
+def test_r3_unreadable_is_the_worst():
+    worst = _r3(["Ballina is at risk"])["reward"]
+    assert worst == rw.score("no claims at all", CHK, "Ballina", rw.R3)["reward"] == rw.R3["no_block"]
+    awful = _r3([_line("Nowhereville", "pluvial")] * 12 + ["junk"] * 20)["reward"]
+    assert worst < rw.R3["floor"] <= awful
+
+
+def test_r3_uncheckable_only_loses_to_a_wrong_guess():
+    dodge = _r3([_line(hazard="pluvial"), _line(hazard="groundwater")])
+    wrong = _r3([_line(rel="not at risk", scen="any")])
+    assert dodge["n_checked"] == 0 and dodge["reward"] < -1.5
+    assert _r3([_line(scen="any")])["reward"] > wrong["reward"]
+
+
+def test_r3_hiding_a_claim_costs():
+    good = _line(scen="any")
+    assert _r3([good])["reward"] > _r3([good, "Ballina floods"])["reward"]
+    assert _r3([good])["reward"] > _r3([good, _line(hazard="pluvial")])["reward"]
+
+
+def test_r3_blind_answers_earn_nothing():
+    for rel in ("at_risk", "not_at_risk"):
+        pay = [rw.claim_score(rw.R3, CHK, {"place": k, "relation": rel, "hazard": "river", "scenario": "any"},
+                              *CHK.check(k, rel, "river", "any")) for k in ("Ballina", "Crossmolina", "Foxford")]
+        assert sum(pay) < 1e-9
+
+
+def test_r3_off_the_maps_pays_nothing():
+    toy = {"places": {k: {"status": "found", "name": k, "fcode": "PPL", "covered": cov, "exposed": exp}
+                      for k, cov, exp in (("aaaa", True, ["f_c_0100"]), ("bbbb", True, []), ("cccc", False, ["f_c_0100"]))}}
+    c = rw.TableChecker(toy, frozenset())
+    assert c.base_rate("river", "current") == 2 / 3 and c.base_rate("river", "current", True) == 1 / 2
+    claim = {"place": "cccc", "relation": "at_risk", "hazard": "river", "scenario": "current"}
+    assert rw.claim_score(rw.R3, c, claim, *c.check("cccc", "at_risk", "river", "current")) == 0.0
+
+
+def test_tripwire():
+    ok, dodge, bad = {"n_claims": 2, "n_checked": 1}, {"n_claims": 2, "n_checked": 0}, {"n_claims": 0, "n_checked": 0}
+    assert rw.tripwire([]) is None
+    assert rw.tripwire([ok] * 21 + [dodge] * 69 + [bad] * 10) is None      # the untrained model
+    assert "unreadable" in rw.tripwire([bad] * 60 + [ok] * 40)
+    assert "nothing checkable" in rw.tripwire([dodge] * 95 + [ok] * 5)
