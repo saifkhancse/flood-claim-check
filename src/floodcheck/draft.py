@@ -107,6 +107,8 @@ def lookup_text(area: str, place: str) -> str:
             state = {"supported": "inside the mapped flood extent",
                      "contradicted": "outside the mapped flood extent",
                      "unverifiable": "not covered by the detailed flood maps"}[v.label]
+            if v.reason == "scenario_not_mapped":
+                state = "not mapped for this town in this scenario"
             lines.append(f"- {hazard} flooding, {BAND_WORDS[hazard]}, {SCEN_WORDS[scenario]}: {state}")
     return "\n".join(lines)
 

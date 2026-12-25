@@ -1,7 +1,7 @@
 import pytest
 
 from floodcheck import geo
-from floodcheck.checker import Claim, check
+from floodcheck.checker import Claim, _milder_or_same, check, missing_layers
 
 HAVE_DATA = (geo.RAW / "flood_layers" / "esds_floodmap_ext_f_c").exists() and \
             (geo.RAW / "boundaries" / "local_authorities_2024.geojson").exists()
@@ -71,3 +71,26 @@ def test_unknown_place():
 def test_high_ground_contradicted_in_mapped_city():
     v = check(Claim("Cabra", "at_risk", "river", "current"), "dublin")
     assert v.label == "contradicted" and v.coverage == 1.0
+
+
+def test_layer_order():
+    assert _milder_or_same(("river", "current", "medium"), ("river", "hefs", "low"))
+    assert not _milder_or_same(("river", "hefs", "medium"), ("river", "current", "low"))
+    assert not _milder_or_same(("river", "current", "medium"), ("coastal", "hefs", "low"))
+
+
+def test_missing_scenario_is_never_safe():
+    """Ratoath has river extents for the present day but no high-end future ones were published,
+    so a high-end claim there cannot be settled, whichever way it goes."""
+    afa = geo.afa_coverage("meath")
+    row = [i for i, n in enumerate(afa.NAME.astype(str)) if n == "Ratoath"]
+    missing, present = missing_layers("meath")[row[0]]
+    assert ("river", "hefs", "medium") in missing and ("river", "current", "medium") in present
+    assert not missing & present
+    dry = [p for p in ("Summerseat", "Ratoath", "Duleek", "Ashbourne")
+           if check(Claim(p, "at_risk", "river", "hefs"), "meath").reason == "scenario_not_mapped"]
+    assert dry
+    for p in dry:
+        for rel in ("at_risk", "not_at_risk"):
+            v = check(Claim(p, rel, "river", "hefs"), "meath")
+            assert (v.label, v.exposed_layers) == ("unverifiable", [])

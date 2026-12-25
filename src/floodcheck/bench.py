@@ -23,7 +23,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import geo
-from .checker import MIN_COVERAGE, MIN_OVERLAP_M2
+from .checker import MIN_COVERAGE, MIN_OVERLAP_M2, unknown_layers
 
 OUT = geo.ROOT / "outputs" / "bench"
 SEED = 2027
@@ -210,7 +210,15 @@ def build(area: str, seed: int = SEED, per_place: int = 2, max_places: int = 150
             geonameid=p["geonameid"], relation=relation, hazard=hazard, scenario=scenario,
             gold="unverifiable", kind="uncovered")
         k += 1
-    return items
+    return _settled(items, area, {p["geonameid"]: p["footprint"] for p in covered})
+
+
+def _settled(items: list[Item], area: str, footprints: dict) -> list[Item]:
+    """Drop items whose gold label rests on a flood layer that was never published for the town
+    (checker.unknown_layers). Ids are left as they were, so finished model runs still join."""
+    unknown = {g: unknown_layers(fp, area) for g, fp in footprints.items()}
+    return [it for it in items
+            if (it.hazard, it.scenario, it.band) not in unknown.get(it.geonameid, ())]
 
 
 def write(items: list[Item], area: str) -> Path:

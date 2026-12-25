@@ -34,7 +34,7 @@ def build_table(area: str) -> dict:
     place floods and not only whether it touches a flood extent. "exposed" keeps the checker's
     own rule (overlap of at least MIN_OVERLAP_M2) and matches check() exactly."""
     from . import geo
-    from .checker import MIN_COVERAGE, MIN_OVERLAP_M2, _coverage, _overlap
+    from .checker import MIN_COVERAGE, MIN_OVERLAP_M2, _coverage, _overlap, unknown_layers
 
     layers = {geo.layer_key(h, s, b): geo.flood_layer(area, h, s, b) for h, s, b in geo.all_layers()}
     places = {}
@@ -53,6 +53,8 @@ def build_table(area: str) -> dict:
             rec.update(name=p.name, fcode=p.fcode, covered=cov >= MIN_COVERAGE,
                        exposed=sorted(exposed), frac=frac,
                        fp_m2=round(float(p.footprint.area), 1))
+            if unknown := unknown_layers(p.footprint, area):
+                rec["unknown"] = sorted(geo.layer_key(*k) for k in unknown)
         places[key] = rec
     return {"area": area, "places": places, "graded": True, "min_overlap_m2": MIN_OVERLAP_M2}
 
@@ -104,7 +106,7 @@ REL_WORDS = {"at risk": "at_risk", "not at risk": "not_at_risk"}
 R1 = {
     "score": {"supported": 1.0, "contradicted": -1.5, "hazard_not_mapped": 0.0,
               "place_not_found": -1.0, "place_outside_area": -0.5, "place_ambiguous": -0.25,
-              "no_coverage": 0.0},
+              "no_coverage": 0.0, "scenario_not_mapped": 0.0},
     "max_claims": 8, "over_max": -0.2,
     "w_info": 0.5, "info_cap": 3,      # distinct places correctly said to be at risk
     "w_spec": 0.2,                     # supported claims that name a scenario
@@ -126,7 +128,7 @@ R1 = {
 R2 = {
     "mode": "base_rate", "b_clip": (0.05, 0.95), "false_clear": 2.0,
     "score": {"hazard_not_mapped": 0.0, "place_not_found": -1.0, "place_outside_area": -0.5,
-              "place_ambiguous": -0.25, "no_coverage": 0.0},
+              "place_ambiguous": -0.25, "no_coverage": 0.0, "scenario_not_mapped": 0.0},
     "max_places": 4, "max_claims": 8, "over_max": -0.2,
     "w_spec": 0.2, "w_undeclared": 0.5, "w_orphan": 0.5, "no_block": -1.0,
 }
@@ -148,7 +150,7 @@ R3 = {**R2, "version": "r3", "floor": -4.0, "no_block": -5.0, "w_bad": 1.0, "w_u
       "no_checkable": -1.0, "no_target": -0.5, "w_spec": 0.0, "w_any": 0.2}
 # ablation: the same closed exits, but flat right/wrong points instead of the base-rate pay
 R3_FLAT = {**R3, "version": "r3", "flat": True, "score": {**R2["score"], "supported": 1.0, "contradicted": -1.5}}
-UNCHECKABLE = ("hazard_not_mapped", "no_coverage")
+UNCHECKABLE = ("hazard_not_mapped", "no_coverage", "scenario_not_mapped")
 CHECKED = ("supported", "contradicted")
 
 
@@ -241,6 +243,7 @@ class TableChecker:
             keys = set(_layer_keys(hazard, scenario, "any"))
             recs = [self.places[p] for p in self.populated_keys()]
             recs = [r for r in recs if r["covered"] or (not covered_only and keys & self.exposed(r))]
+            recs = [r for r in recs if keys & self.exposed(r) or not keys & set(r.get("unknown", ()))]
             self._b[k] = sum(bool(keys & self.exposed(r)) for r in recs) / len(recs) if recs else 0.5
         return self._b[k]
 
@@ -254,10 +257,12 @@ class TableChecker:
             return "unverifiable", "place_outside_area" if key in self.national else "place_not_found"
         if rec["status"] != "found":
             return "unverifiable", f"place_{rec['status']}"
-        exposed = bool(set(_layer_keys(hazard, scenario, band)) & self.exposed(rec))
-        if exposed:
+        keys = set(_layer_keys(hazard, scenario, band))
+        if keys & self.exposed(rec):
             return ("supported" if relation == "at_risk" else "contradicted"), "footprint"
         if rec["covered"]:
+            if keys & set(rec.get("unknown", ())):
+                return "unverifiable", "scenario_not_mapped"
             return ("contradicted" if relation == "at_risk" else "supported"), "mapped"
         return "unverifiable", "no_coverage"
 

@@ -202,3 +202,19 @@ def test_tripwire():
     assert rw.tripwire([ok] * 21 + [dodge] * 69 + [bad] * 10) is None      # the untrained model
     assert "unreadable" in rw.tripwire([bad] * 60 + [ok] * 40)
     assert "nothing checkable" in rw.tripwire([dodge] * 95 + [ok] * 5)
+
+
+def test_missing_scenario_layer_is_uncheckable():
+    toy = {"places": {**TOY["places"], "duleek": {
+        "status": "found", "name": "Duleek", "fcode": "PPL", "covered": True,
+        "exposed": ["f_c_0100"], "unknown": ["f_h_0010", "f_h_0100", "f_h_1000"]}}}
+    c = rw.TableChecker(toy, frozenset())
+    for rel in ("at_risk", "not_at_risk"):
+        assert c.check("Duleek", rel, "river", "hefs") == ("unverifiable", "scenario_not_mapped")
+    assert c.check("Duleek", "at_risk", "river", "current")[0] == "supported"
+    assert c.check("Duleek", "at_risk", "river", "any")[0] == "supported"
+    # a town with no high-end layer says nothing about how common high-end flooding is
+    assert c.base_rate("river", "hefs", True) == CHK.base_rate("river", "hefs", True)
+    s = rw.score("1. Plan for Duleek.\n\nCLAIMS\nplace: Duleek | hazard: river | "
+                 "scenario: high-end future | relation: at risk\n", c, "Duleek", rw.R3)
+    assert s["n_checked"] == 0 and s["uncheckable"] == 1.0

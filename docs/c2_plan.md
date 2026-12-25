@@ -173,3 +173,20 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   3. flat looks better on raw accuracy (36%) only because it says "not at risk" more often. Against
      a blind guess at the same claims it is at -0.3 points, so plain accuracy would mislead here.
   Uncheckable claims are not gone: 42 / 45 / 15% of claims are still pluvial or groundwater.
+* 26 Dec: checker fix, before the sealed test is opened. In the published OPW files some assessment
+  areas have a present-day extent and no future one. In Cork that is 18 areas, among them Cork City,
+  Bandon and Skibbereen, where the high-end river file has no polygon at all. The checker read the
+  empty map as dry, so a true high-end claim there was called contradicted. Now a claim that needs a
+  layer missing for that town is unverifiable (scenario_not_mapped), in the checker, in the reward
+  tables and in the map lookup text. A layer counts as missing when a milder one exists in the same
+  area, unless a more severe one is there and leaves the place dry.
+  1. Dev, same drafts scored again: no share moves by more than 0.5 points. Checkable claims right
+     20% base vs 17 / 15 / 17%, flat 37%. The conclusions of 25 Dec stand. The five runs were trained
+     with the old tables and are not retrained for this.
+  2. First run (Cork and Dublin): 34 of 3,740 claims move from contradicted to unverifiable, and 63 of
+     1,035 benchmark items are dropped because their gold label came from an empty map.
+  3. New on dev, base model only: 8 drafts per prompt, keep the one the checker scores highest. Mean
+     reward -2.98 to -1.42, but checkable claims are right 21% vs 20%. Picking does not add local
+     knowledge either.
+  The sealed test is still not read or scored. The fix was found on train and dev councils and on the
+  first run, which was already open.

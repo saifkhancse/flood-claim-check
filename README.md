@@ -40,6 +40,9 @@ of the checker is on claims drafted by models, labelled blind from rendered map 
   (OPW Areas for Further Assessment) is *unverifiable*, never "safe".
 - Unspecified parts of a claim widen the evidence: "X is at risk of flooding" is supported if any
   river or coastal extent, in any scenario and probability band, meets the place.
+- Some assessment areas have a present-day extent but no future one in the published files (Cork
+  City, Bandon and Skibbereen, for example, have no high-end future river extent). A claim that
+  needs a missing layer is unverifiable too, because an empty map there does not mean dry ground.
 - Surface water (pluvial) and groundwater claims are unverifiable here, because these maps do not
   cover them.
 - Places that are not in the study area (for example towns moved into Cork City in 2019) are
@@ -59,8 +62,8 @@ Brackets are 95% bootstrap intervals over drafts. The full tables come from
 | | Qwen3 C0 | Qwen3 C1 | Qwen3 C2 | Granite C0 | Granite C1 | Granite C2 |
 |---|---|---|---|---|---|---|
 | supported | 0.30 | 0.23 | 0.28 | 0.23 | 0.22 | 0.39 |
-| contradicted | 0.16 [0.12, 0.20] | 0.14 [0.11, 0.17] | 0.09 [0.07, 0.12] | 0.14 [0.10, 0.18] | 0.19 [0.15, 0.22] | 0.10 [0.07, 0.13] |
-| unverifiable | 0.54 | 0.64 | 0.63 | 0.63 | 0.59 | 0.52 |
+| contradicted | 0.15 [0.11, 0.18] | 0.13 [0.11, 0.16] | 0.09 [0.07, 0.11] | 0.13 [0.10, 0.17] | 0.17 [0.14, 0.21] | 0.09 [0.06, 0.11] |
+| unverifiable | 0.56 | 0.64 | 0.63 | 0.64 | 0.61 | 0.53 |
 
 - Plan passages alone (C1) do not lower the contradiction rate; for Granite it rises. Adding a
   flood map lookup (C2) is the condition that lowers it, for both models.
@@ -75,17 +78,17 @@ OpenStreetMap. The EPA water bodies give the same answer as OpenStreetMap on 73%
 Across conditions, 128 claims are supported on the flood maps but name a river that does not run
 there.
 
-**Self-verification baselines.** On the perturbation benchmark (1,035 items), Qwen3-8B asked
+**Self-verification baselines.** On the perturbation benchmark (972 items), Qwen3-8B asked
 without plan text (S0) answers "unverifiable" to almost everything (accuracy 0.02); with plan
-passages (S1) it answers "supported" to almost everything (accuracy 0.48, macro-F1 0.22). On the
+passages (S1) it answers "supported" to almost everything (accuracy 0.50, macro-F1 0.23). On the
 3,740 drafted claims, S1 calls 97% of them supported and its accuracy falls to 0.28. S0 reaches
-0.50, but mostly because 59% of drafted claims are unverifiable on the maps and S0 says
-"unverifiable" to 59% of them. Neither catches errors: the maps contradict 503 drafted claims,
+0.50, but mostly because 60% of drafted claims are unverifiable on the maps and S0 says
+"unverifiable" to 59% of them. Neither catches errors: the maps contradict 469 drafted claims,
 while S0 calls 2 claims contradicted and S1 calls 10. Plan passages make the model more confident,
 not more correct.
 
 **Footprint matters.** Locating places by a single point instead of their footprint drops the
-checker to 0.61 on the benchmark and agrees with the footprint verdict on only 0.79 of drafted
+checker to 0.59 on the benchmark and agrees with the footprint verdict on only 0.78 of drafted
 claims.
 
 **Independent labels.** A vision language model (Gemini, through a read-only agent session)
@@ -99,12 +102,14 @@ looking at the card and its map, with no code, GIS or web access.
 | repeated cards given the same label | 36 of 36 |
 | extracted tuple faithful to its sentence | 0.64 of drafted claims |
 | place located correctly on the map | 0.96 of drafted claims |
-| agreement with the checker, where extraction and place were both judged right | 0.996 on 228 claims, Cohen's kappa 0.99 |
+| agreement with the checker, where extraction and place were both judged right | 0.974 on 228 claims, Cohen's kappa 0.96 |
 
 The weak link is extraction, not the map check: in about a third of claims the extractor fills in
 a scenario or probability band the sentence never stated (for example reading "future" as the
 high-end scenario), or moves the claim to a neighbouring place. Where the tuple is faithful, the
-checker and the independent labels almost always agree. These labels test the checker's geometry
+checker and the independent labels almost always agree. Five of the six disagreements are future
+claims about towns whose future layer was never published: the card showed an empty map, the
+annotator read it as dry, and so did an earlier version of the checker. These labels test the checker's geometry
 and rules, not the flood maps themselves, which both sides take as given.
 
 ## Setup
