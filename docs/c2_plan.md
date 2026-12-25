@@ -161,3 +161,15 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   The old r1 ablation would only repeat the pluvial trick, so the fifth run becomes `flat`.
   Known limit: few mapped places are at risk (11% of train prompts, river, present day), so the
   signal is thin and a small or null effect is a possible result.
+* 25 Dec: second round finished on L4, five runs, all to the last step, no early stop. Training
+  rewards and dev drafts only, the sealed test is not scored. Dev, base vs r3 seeds 1 / 2 / 3 vs flat:
+  1. The dodges did not come back. Unreadable drafts 9% vs 0 / 0.2 / 0% vs 0%, drafts with nothing
+     checkable 71% vs 6 / 6 / 3% vs 5%. Claims about places that are not in the gazetteer 27% vs
+     0.2 / 0.3 / 0.2% vs 0.3%. Mean reward -2.97 vs -0.38 / -0.40 / -0.18 (flat run -0.49 under r3).
+  2. The model did not learn where it floods. Checkable claims are right 20% vs 17 / 15 / 16%, and
+     a blind guess at the same claims would be right 18% vs 16 / 14 / 15%. All intervals for the
+     difference include zero. Nearly every claim is still "at risk", and more checkable claims
+     means more wrong ones in total.
+  3. flat looks better on raw accuracy (36%) only because it says "not at risk" more often. Against
+     a blind guess at the same claims it is at -0.3 points, so plain accuracy would mislead here.
+  Uncheckable claims are not gone: 42 / 45 / 15% of claims are still pluvial or groundwater.
