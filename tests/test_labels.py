@@ -26,3 +26,12 @@ def test_score_against_a_person():
 
 def test_plain_words():
     assert labels.plain(C) == "Durrus is at risk of flooding from the sea, time not stated, chance not stated."
+
+
+def test_a_vaguer_claim_is_not_a_wrong_one():
+    lab = {"relation": "at_risk", "hazard": ["river"], "scenario": ["current"], "band": ["any"]}
+    claim = {"relation": "at_risk", "hazard": "river", "scenario": "current", "band": "any"}
+    assert labels.miss(claim, lab) == "same"
+    assert labels.miss(claim | {"scenario": "any"}, lab) == "vaguer"
+    assert labels.miss(claim | {"scenario": "any", "hazard": "coastal"}, lab) == "wrong"
+    assert labels.miss(claim | {"relation": "not_at_risk"}, lab) == "wrong"

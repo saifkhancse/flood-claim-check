@@ -95,6 +95,14 @@ def faithful(claim: dict, lab: dict) -> bool:
     return lab["relation"] == claim["relation"] and all(claim[f] in lab[f] for f in ("hazard", "scenario", "band"))
 
 
+def miss(claim: dict, lab: dict) -> str:
+    """same, vaguer (the claim leaves open what the person read) or wrong (it says something else)."""
+    if faithful(claim, lab):
+        return "same"
+    said = [f for f in ("hazard", "scenario", "band") if claim[f] != "any"]
+    return "vaguer" if lab["relation"] == claim["relation"] and all(claim[f] in lab[f] for f in said) else "wrong"
+
+
 def score(key: list[dict], labels: dict[str, dict]) -> dict:
     done = [(k, labels[k["card"]]) for k in key if k["card"] in labels]
     first = [(k, v) for k, v in done if not k.get("repeat")]
@@ -110,6 +118,7 @@ def score(key: list[dict], labels: dict[str, dict]) -> dict:
     twice = [(by_source[k["source"]], v) for k, v in done if k.get("repeat") and k["source"] in by_source]
     return {"reader as it was": rate(lambda k, v: faithful(k["reader"], v), first),
             "reader, stated only": rate(lambda k, v: faithful(k["claim"], v), first),
+            "stated only, not wrong": rate(lambda k, v: miss(k["claim"], v) != "wrong", first),
             "checker = person": rate(lambda k, v: k["new_verdict"] == v["map"], judged),
             "confusion (checker, person)": {f"{a} / {b}": n for (a, b), n in
                                             Counter((k["new_verdict"], v["map"]) for k, v in judged).items()},

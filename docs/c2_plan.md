@@ -203,3 +203,14 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   and 4 repeats, equal shares of checker verdict x changed by the rule, weighted back when scored. The
   text is labelled first, the map after, and the page holds no answers. One labeller, who also built
   the project, so it is a check and not a gold standard.
+* Those labels, scored 26 Dec (40 claims, one labeller, 95% ranges are plain Wilson):
+  - Stricter reader says exactly what the person read: 23 of 40 [0.42, 0.71], 0.65 weighted back to all
+    first-run claims. The reader as it was: 0.42 weighted.
+  - Of its 17 misses, 10 are vaguer than the sentence and 7 say something else, so not wrong is 33 of 40
+    [0.68, 0.91], 0.88 weighted. This split was added after seeing the misses.
+  - The 7: erosion read as a flood claim (3, though one also says "flooding"), the wrong kind of flooding (3), "frequently" read as the 10%
+    band (1). The vaguer ones mostly lose "present-day" when a sentence names present and future, or a
+    1% / 0.5% chance. The reader is not changed on these, it would spoil the labels as a check.
+  - Checker and person agree on the map for 37 of 40 [0.80, 0.97], 0.98 weighted. The 3 others are places only
+    partly inside the mapped area: the checker says it cannot tell, the person says no flooding.
+  - Repeated cards: 4 of 4 the same.
