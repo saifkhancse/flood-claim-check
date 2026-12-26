@@ -14,7 +14,7 @@ worked from memory or from plan passages, and about 9% when map facts were in th
 were almost always correct, so they did not signal which place claims were wrong. A model asked to verify
 the same claims flagged almost none of the errors. In a hand check of 40 claims the map check agreed with
 the labeller on 37, while the claim extraction step was exact on 23. Finally, we used the checker as a
-training reward for a 4B model. Training removed uncheckable drafts and invented places, but on two
+training reward for a 4B model. Training cut most uncheckable drafts and nearly all invented places, but on two
 development councils the trained models were right about as often as a blind guess.
 
 ## 1. Introduction
