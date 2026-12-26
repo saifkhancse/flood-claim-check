@@ -84,6 +84,29 @@ def to_claim(raw: dict) -> tuple[Claim | None, str | None]:
         return None, str(e)
 
 
+# words that have to be in the sentence before a claim may carry the value
+CUES = {
+    "hazard": {"river": r"river|fluvial|stream|watercourse", "coastal": r"coast|\bsea\b|sea-?level|tidal|tide|surge|estuar|harbour",
+               "pluvial": r"pluvial|surface water|rainfall|heavy rain|storm ?water|cloudburst", "groundwater": r"ground ?water|turlough"},
+    "scenario": {"current": r"present|current|today|existing|already|\bnow\b", "mrfs": r"mid-? ?range|moderate|mrfs",
+                 "hefs": r"high-? ?end|hefs"},
+    "band": {"high": r"\b10 ?%|1 in 10\b|frequent", "medium": r"(?<![\d.])1 ?%|0\.5 ?%|1 in 100\b|1 in 200\b",
+             "low": r"0\.1 ?%|1 in 1,?000\b"},
+}
+
+
+def only_stated(raw: dict, sentence: str) -> tuple[dict, list[str]]:
+    """Drop what the reader added on its own: a hazard, scenario or band with no words for it in
+    the sentence becomes "any". Returns the claim and the names of the fields that changed."""
+    out, dropped = dict(raw), []
+    for name, cues in CUES.items():
+        v = _field(name, raw.get(name))
+        if v in cues and not re.search(cues[v], sentence, re.I):
+            out[name] = "any"
+            dropped.append(name)
+    return out, dropped
+
+
 def join(requests: Path, results: Path) -> list[dict]:
     """One row per generation: the request's metadata plus the output."""
     req = {r["id"]: r for r in read_jsonl(requests)}
@@ -94,8 +117,9 @@ def join(requests: Path, results: Path) -> list[dict]:
     return out
 
 
-def claims(extract_rows: list[dict], drafts_by_id: dict[str, str]) -> list[dict]:
+def claims(extract_rows: list[dict], drafts_by_id: dict[str, str], stated_only: bool = False) -> list[dict]:
     """extract_rows: joined extraction generations; drafts_by_id: extraction id -> draft text.
+    stated_only: pass every claim through only_stated (off for the first run, which is frozen).
     Returns one row per extracted claim with the checker's verdict attached."""
     out = []
     for row in extract_rows:
@@ -111,6 +135,8 @@ def claims(extract_rows: list[dict], drafts_by_id: dict[str, str]) -> list[dict]
                     "condition": row["condition"], "draft_model": row.get("draft_model"),
                     "sentence": raw.get("sentence", "") if isinstance(raw, dict) else "", "json": how,
                     "retried": row.get("retried", False)}
+            if stated_only and isinstance(raw, dict):
+                raw, base["not_stated"] = only_stated(raw, base["sentence"])
             claim, err = to_claim(raw) if isinstance(raw, dict) else (None, "not an object")
             if claim is None:
                 out.append(base | {"status": "invalid_claim", "error": err})

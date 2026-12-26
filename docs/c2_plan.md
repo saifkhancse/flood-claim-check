@@ -190,3 +190,16 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
      knowledge either.
   The sealed test is still not read or scored. The fix was found on train and dev councils and on the
   first run, which was already open.
+* 26 Dec, the claim reader (free text drafts of the first run, c0 to c2). Of 360 judged claims 129 were
+  read wrongly, mostly because the reader added a hazard, scenario or band the sentence never names.
+  New rule after the reader, `parse.only_stated`: a value with no words for it in the sentence becomes
+  "any". It changes 115 of the 129 and also 36 of the 231 that were judged fine (mostly a present day
+  that was only implied); none of the 54 exact benchmark sentences. The rule was written while looking
+  at these claims, so this is not a test of it. It is off for the first run, whose numbers stay frozen.
+  Over all 3,740 first-run claims, supported goes up most for the plain drafts (c0 323 to 427, c1 280 to
+  326, c2 425 to 449): a vague claim is easier to support. So the share of claims that name a scenario
+  is always reported next to the share that is right.
+* Blind labels by a person: `python -m floodcheck.labels build` makes a page with 40 first-run claims
+  and 4 repeats, equal shares of checker verdict x changed by the rule, weighted back when scored. The
+  text is labelled first, the map after, and the page holds no answers. One labeller, who also built
+  the project, so it is a check and not a gold standard.

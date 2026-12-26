@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flood claim labels</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1b2733;background:#fafafa}
+.s{background:#fff;border-left:4px solid #2171b5;padding:12px 16px;font-size:19px}
+fieldset{border:1px solid #cfd8df;border-radius:6px;margin:12px 0;background:#fff}legend{font-weight:600}
+label{display:inline-block;margin:4px 16px 4px 0;cursor:pointer}button{font-size:17px;padding:8px 18px;margin:8px 8px 8px 0;cursor:pointer}
+img{max-width:100%;max-height:72vh;display:block;margin:auto}.m{color:#5a6b78}#warn{color:#b3261e;min-height:1.5em}
+</style></head><body>
+<h2 id="h"></h2><div id="p" class="m"></div><div id="b"></div><div id="warn"></div>
+<button id="back">Back</button><button id="next">Next</button><button id="save">Save my answers to a file</button>
+<script>
+const CARDS = /*CARDS*/[];
+const Q = [
+ ["relation","What does the text say about this place?",0,[["at_risk","It floods or is at risk"],["not_at_risk","It is NOT at risk"],["none","It makes no such claim"]]],
+ ["hazard","Which kind of flooding? (tick every kind it names)",1,[["river","River"],["coastal","Sea / coastal"],["pluvial","Heavy rain / surface water"],["groundwater","Groundwater"],["any","Not stated"]]],
+ ["scenario","About which time? (tick every time it names)",1,[["current","Present day"],["mrfs","Mid-range future"],["hefs","High-end future"],["any","Not stated, or only says 'future'"]]],
+ ["band","How likely? (tick every chance it names)",1,[["high","10% (1 in 10)"],["medium","1% or 0.5% (1 in 100, 1 in 200)"],["low","0.1% (1 in 1000)"],["any","Not stated"]]]];
+const M = [["map","Look at the red outline. Does the map back this claim?",0,[["supported","Yes, the map backs it"],["contradicted","No, the map says the opposite"],["unverifiable","Cannot be checked on this map"]]]];
+const KEY="flood-labels-v1"; let st=JSON.parse(localStorage.getItem(KEY)||'{"i":0,"a":{}}');
+const $=x=>document.getElementById(x), n=CARDS.length, keep=()=>localStorage.setItem(KEY,JSON.stringify(st));
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+function ask(q,a){const f=el("fieldset");f.append(el("legend","",q[1]));for(const [v,t] of q[3]){const l=el("label"),i=el("input");
+ i.type=q[2]?"checkbox":"radio";i.name=q[0];i.value=v;i.checked=q[2]?(a[q[0]]||[]).includes(v):a[q[0]]===v;
+ i.onchange=()=>{if(q[2]){a[q[0]]=[...f.querySelectorAll("input:checked")].map(x=>x.value)}else a[q[0]]=v;keep();$("warn").textContent=""};l.append(i," "+t);f.append(l)}return f}
+function show(){keep();$("warn").textContent="";const b=$("b");b.replaceChildren();window.scrollTo(0,0);$("back").disabled=st.i===0;
+ if(st.i>=2*n){$("h").textContent="Finished, thank you";$("p").textContent="Press Save. The file flood_labels.json goes to your Downloads folder.";$("next").disabled=true;return}
+ $("next").disabled=false;const two=st.i>=n,c=CARDS[st.i%n],a=st.a[c.id]=st.a[c.id]||{};
+ $("h").textContent=(two?"Part 2, the map: ":"Part 1, the text: ")+(st.i%n+1)+" of "+n;
+ $("p").textContent=two?"Use only the picture. Coloured areas are flood extents. If a coloured area is inside or touches the red outline, the place floods on that map. If the outline is outside the dashed line, or the kind of flooding is not drawn, it cannot be checked. If 'not stated', any coloured area counts."
+  :"Use only the sentence, not what you know about the place. 'This action' or 'the area' means the place below.";
+ if(two){b.append(el("p","s",c.claim));const i=el("img");i.src="maps/"+c.id+".png";i.alt="flood map";b.append(i);M.forEach(q=>b.append(ask(q,a)))}
+ else{b.append(el("p","","Place: "+c.place+" ("+c.area+")"),el("p","s",c.sentence));Q.forEach(q=>b.append(ask(q,a)))}}
+$("next").onclick=()=>{const two=st.i>=n,a=st.a[CARDS[st.i%n].id],qs=two?M:(a.relation==="none"?Q.slice(0,1):Q);
+ if(a.relation==="none"&&!two)for(const q of Q.slice(1))a[q[0]]=[];
+ if(qs.some(q=>!a[q[0]]||!a[q[0]].length)){$("warn").textContent="Please answer every question first.";return}st.i++;show()};
+$("back").onclick=()=>{st.i=Math.max(0,st.i-1);show()};
+$("save").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(st.a,null,1)],{type:"application/json"})),x=el("a");x.href=u;x.download="flood_labels.json";x.click()};
+show();
+</script></body></html>

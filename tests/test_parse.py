@@ -60,3 +60,16 @@ def test_claims_end_to_end():
     assert not got[1]["grounded"]  # sentence not in the draft: extraction invented it
     bad = parse.claims([row | {"text": "sorry"}], {})
     assert bad == [{"extract_id": "e1", "status": "parse_failed", "json": "failed", "retried": False}]
+
+
+def test_only_stated_drops_what_the_sentence_does_not_say():
+    raw = {"place": "Durrus", "relation": "at_risk", "hazard": "coastal", "scenario": "hefs", "band": "any"}
+    got, dropped = parse.only_stated(raw, "Durrus is low-lying and open to coastal flooding.")
+    assert (got["hazard"], got["scenario"], dropped) == ("coastal", "any", ["scenario"])
+    said = raw | {"scenario": "current", "band": "medium"}
+    text = "Durrus has coastal flooding at present in a 1 in 200 year event."
+    assert parse.only_stated(said, text) == (said, [])
+    # 0.1% is not 1%, and "future" alone names no level
+    assert parse.only_stated(said, "Coastal flooding at present, 0.1% a year.")[1] == ["band"]
+    assert parse.only_stated(raw, "Coastal flooding will grow in the future.")[0]["scenario"] == "any"
+    assert raw["scenario"] == "hefs"
