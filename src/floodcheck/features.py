@@ -29,7 +29,7 @@ from . import geo
 
 DIR = geo.RAW / "waterways"
 OVERPASS = "https://overpass-api.de/api/interpreter"
-HEADERS = {"User-Agent": "flood-claim-check/0.1 (research prototype)"}
+HEADERS = {"User-Agent": "flood-claim-check/0.1"}
 KINDS = "river|stream|canal"
 NEAR_M = 2000  # a named river further than this from the place footprint is "far"
 FETCH_BUFFER_M = 5000

@@ -20,7 +20,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
 SOURCES = ROOT / "config" / "sources.json"
-HEADERS = {"User-Agent": "flood-claim-check/0.1 (research prototype)"}
+HEADERS = {"User-Agent": "flood-claim-check/0.1"}
 TIMEOUT = (30, 300)  # connect, read
 RETRIES = 6
 
