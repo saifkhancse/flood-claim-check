@@ -118,7 +118,6 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   risk" -0.23, four places labelled from the map +4.09. r1 would pay +0.24 for saying "not at
   risk" every time, so r2 stays the main reward and r1 stays an ablation. Job built
   (base + grpo:1): payload has train and dev tables only, no Cork, Dublin or Limerick tables.
-  GPU runs wait for the Kaggle quota reset on 19 Dec.
 * 23 Dec: before any training run. Compute moves from Kaggle T4s to Colab L4, for every arm
   including the base model, so all runs share one kind of GPU (bf16 instead of fp16). The current
   library dropped two settings: warmup_ratio 0.05 is now written as warmup_steps 8 (5% of 150,
