@@ -9,7 +9,7 @@
 ![Study area](https://img.shields.io/badge/study%20area-Ireland-257de0)
 ![Models](https://img.shields.io/badge/models-open%20weights-257de0)
 
-[Full report (PDF)](docs/REPORT.pdf) · [Results](#results) · [Quick start](#quick-start) · [Training log](docs/c2_plan.md) · [Data and licences](#data-and-licences)
+[Full report (PDF)](docs/REPORT.pdf) · [Results](#results) · [Quick start](#quick-start) · [Training notes](docs/c2_plan.md) · [Data and licences](#data-and-licences)
 
 </div>
 
@@ -82,14 +82,15 @@ Two open 8B models, 24 places in Cork County and 30 in Dublin City, 972 drafts, 
   model flags 2 without the plan and 10 with it.
 - **Places need shapes, not points.** Using one point per place drops the checker from 1.00 to 0.59 on
   the 972-item benchmark. The 1.00 is a consistency check, because the labels come from the same maps.
-- **The right town, the wrong river.** 128 claims pass the flood map but name a river that does not
-  run there.
+- **The right town, the wrong river.** In 128 claims the flood map agrees, but the named
+  river is not confirmed near the place. In 103 it is more than 2 km away, and in 25 it could not be found.
 
 **Is the checker itself right?** A person labelled 40 claims from the text and the map and agreed with
 the map check on 37. The weaker part is the step that pulls claims out of the text: 23 of 40 exact,
-10 vaguer than the sentence, 7 wrong. That is with a stricter extraction rule added after the first
-run; the numbers above use the original rule, which adds more detail than the text states. The person
-also built the project, so read this as a check and not as a gold standard.
+10 vaguer than the sentence, 7 wrong. Those counts use the strict
+reading, which drops any value the sentence has no words for. The numbers above use the loose reading,
+which can add more detail than the text states. The person also built the project, so read this as a
+check and not as a gold standard.
 
 ### Can the map teach a model?
 
@@ -98,9 +99,9 @@ A 4B model was trained with the checker as its reward, then tested on two counci
 <p align="center"><img src="docs/figures/training.png" width="820" alt="Left: drafts with nothing to check fall from 80 percent to between 3 and 6 percent after training. Right: the share of right claims is not different from a blind guess before or after training."></p>
 
 It learned to write claims that can be checked. It did not learn where it floods: before and after
-training, its claims are right about as often as a blind guess. The reward was developed in rounds. Two
-earlier versions let a model avoid checkable claims at little cost, and section 7 of the
-[report](docs/REPORT.pdf) shows how the final version guards against that.
+training, its claims are right about as often as a blind guess. Three reward designs are
+compared. The two simple ones let a model avoid checkable claims at little cost, and the
+[report](docs/REPORT.pdf) shows how the guarded one deals with that.
 
 > [!NOTE]
 > The final test of the trained models on Cork, Dublin and Limerick is held back and has not been
