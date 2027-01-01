@@ -108,7 +108,7 @@ def training_rows(boot: int = 2000) -> list[dict]:
     return out
 
 
-def training(rows: list[dict]) -> None:
+def training(rows: list[dict], name: str = "training.png") -> None:
     fig, (a, b) = plt.subplots(1, 2, figsize=(9.2, 3.5), sharey=True)
     ys = range(len(rows))
     a.barh(ys, [r["nothing_checkable"] for r in rows], height=0.55, color=BLUE)
@@ -129,7 +129,7 @@ def training(rows: list[dict]) -> None:
         _clean(ax)
     a.spines["bottom"].set_visible(False)
     fig.tight_layout(w_pad=3)
-    fig.savefig(OUT / "training.png", dpi=180, facecolor="white")
+    fig.savefig(OUT / name, dpi=180, facecolor="white")
     plt.close(fig)
 
 
