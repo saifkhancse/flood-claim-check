@@ -9,7 +9,7 @@
 ![Study area](https://img.shields.io/badge/study%20area-Ireland-257de0)
 ![Models](https://img.shields.io/badge/models-open%20weights-257de0)
 
-[Full report (PDF)](docs/REPORT.pdf) · [Results](#results) · [Quick start](#quick-start) · [Training notes](docs/c2_plan.md) · [Data and licences](#data-and-licences)
+[Full report (PDF)](docs/REPORT.pdf) · [How it works](#how-it-works) · [What makes it different](#what-makes-it-different) · [Results](#results) · [Quick start](#quick-start) · [Data and licences](#data-and-licences)
 
 </div>
 
@@ -23,6 +23,28 @@ claims are wrong.
 extent maps. Every claim comes back as **supported**, **contradicted** or **unverifiable**, with the
 map evidence behind it.
 
+## Why it matters
+
+A flood plan is about real streets and real money. If a draft puts a sea wall in an inland town then the
+time spent on it is wasted. If it calls a flood-prone town safe then people there stay at risk. A
+planner can check one sentence by hand. Nobody wants to check hundreds. This project does that first
+pass and shows its evidence, so a person can spend time on the claims that need a closer look.
+
+## How it works
+
+<p align="center"><img src="docs/figures/pipeline.png" width="100%" alt="Workflow in five parts. Data: two council climate plans with 1,040 passages, 18 national flood layers, place names, town outlines and mapped areas. Drafting: two 8B models write 972 drafts under three prompt set-ups. Claim reading: a 14B model takes 3,740 claims out, each with place, relation, hazard, time and chance. Map check: hazard, place, footprint, layers and measure, all fixed rules. Verdict: supported, contradicted or unverifiable with the evidence, followed by the evaluation."></p>
+
+Language models work in two of these steps only. One writes the draft and one reads the claims out of
+it. The map check is fixed rules over public data, so every verdict can be traced back to a layer and
+an area.
+
+### What a claim is
+
+<p align="center"><img src="docs/figures/claim.png" width="100%" alt="One sentence is split into place, relation, hazard, time frame and probability. Those parts select layers from two grids of nine, one for river and one for coastal flooding. A claim with less detail is tested on more layers, from 1 up to 18."></p>
+
+A claim has five parts and those parts pick the map layers. The checker never looks at a river map to
+judge a claim about the sea.
+
 ## One claim, start to finish
 
 An 8B model was given the council plan **and** the map facts for Mallow, a town in north Cork. It wrote:
@@ -30,26 +52,17 @@ An 8B model was given the council plan **and** the map facts for Mallow, a town 
 > Raise and reinforce sea defences along the coastal section of Mallow's eastern boundary to mitigate
 > the risk of coastal flooding under high-end future scenarios [p. 35].
 
-| step | result |
-|---|---|
-| claim | `Mallow` · at risk · coastal · high-end future |
-| map check | **contradicted** |
-| evidence | the nearest mapped coastal flood extent is 21.5 km away; Mallow is inland |
+<p align="center"><img src="docs/figures/mallow.png" width="100%" alt="Two claims about Mallow traced through the checker. The coastal claim meets no area in three layers, the nearest coastal extent is 21.5 km away and it is contradicted. The river claim meets 1.29 square kilometres of the town, 14 percent, and it is supported."></p>
 
-It has a page reference and it sounds like a plan. There is no coast.
+Claim A is that sentence. It has a page reference and it sounds like a plan. There is no coast, and the
+nearest mapped coastal flood extent is 21.5 km away.
 
-## How it works
+Claim B comes from another draft about the same town. Mallow does flood from its river, so the map
+backs that one. The checker does not mark a town as safe or unsafe. It answers one exact claim.
 
-```mermaid
-flowchart LR
-    A[Council climate plan] --> B[Language model drafts actions]
-    B --> C[Claims pulled out<br/>place, hazard, scenario, band]
-    C --> D{Map checker}
-    M[(Official flood extents)] --> D
-    D --> S[Supported]
-    D --> X[Contradicted]
-    D --> U[Unverifiable]
-```
+## Inside the checker
+
+<p align="center"><img src="docs/figures/checker.png" width="100%" alt="The checker in six steps: hazard, place, footprint, layers, measure and decide. The decision table gives supported or contradicted when a layer is met or when the place is mapped and dry, and unverifiable when a layer was never published or less than half of the place is mapped. Four small maps show an example of each answer for an at risk claim."></p>
 
 The checker is geometry, not another model. It works with the footprint of a place, keeps river and
 coastal flooding apart, and keeps present-day, mid-range and high-end future maps apart. Where the
@@ -69,7 +82,49 @@ maps say nothing, it says so instead of guessing.
 - A named water feature is checked separately from the place verdict, so a claim can be supported
   on the maps and still name a river that does not run there.
 
+## What makes it different
+
+There are simpler ways to check a draft. Three of them and this one were run on the same Mallow sentence.
+
+<p align="center"><img src="docs/figures/approaches.png" width="100%" alt="The Mallow sea defence sentence goes through four checks. The page check finds the citation correct. The model checking itself answers unverifiable without the plan and supported with it. The one point map check says contradicted but also rejects the real river risk. The whole town check says contradicted with the distance to the nearest extent."></p>
+
+**It checks the place, not only the page.** A draft can cite the right page and still blame the wrong
+town. The page check passes this sentence, and the model that reads the plan passes it too.
+
+| Question about a drafted claim | Page check | Ask the model | Map, one point | Map, whole town |
+|---|:-:|:-:|:-:|:-:|
+| Is the cited page one the model was given? | tested |   |   |   |
+| Does the place exist in this council? |   | opinion | tested | tested |
+| Is it river or coastal flooding? |   | opinion | tested | tested |
+| Is it a present-day or a future map? |   | opinion | tested | tested |
+| Is this place mapped at all? |   | opinion | tested | tested |
+| Does water reach the edge of the town? |   | opinion |   | tested |
+| How much of the town is under it? |   |   |   | tested |
+
+Tested means compared with the page or the map. Opinion means only the model's word. An empty cell is not looked at.
+
+**It looks at the whole town.** A simple map check treats a town as one dot. The centre of Mallow is
+79 m from the river flood extent, so the dot stays dry while 14% of the town
+lies inside it.
+
+<p align="center"><img src="docs/figures/footprint.png" width="100%" alt="The claim that Mallow is at risk of river flooding today, tested in two ways. A point in the town centre is 79 metres from the flood extent, so the claim is contradicted and a real risk is missed. The whole town outline has 1.29 square kilometres in the flood extent, 14 percent of the town, so the claim is supported. Accuracy on 972 sentences is 0.59 with a point and 1.00 with the outline."></p>
+
+**It says when it does not know.** No map means no verdict. An empty layer counts as dry only
+when at least half of the place was mapped and that layer was published.
+
+**It keeps different floods apart.** A river flood today and a coastal flood in a warmer future are
+two different claims with two different maps.
+
+**The verdict is not an opinion.** A model helps to pull claims out of the text. The verdict itself
+comes from geometry, so the same claim always gets the same answer.
+
 ## Results
+
+Five questions, each with its own test material.
+
+<p align="center"><img src="docs/figures/evaluation.png" width="100%" alt="Five questions, what each was tested on, and the result. Claims against the map are 13 to 17 percent with plan passages and about 9 percent with map facts. The model flags 10 of 469 contradicted claims. Accuracy is 0.59 with a point and 1.00 with the town outline. A person agrees on 37 of 40 claims. Drafts with nothing to check fall from 91 to 14 percent after training."></p>
+
+### What the drafts get wrong
 
 Two open 8B models, 24 places in Cork County and 30 in Dublin City, 972 drafts, 3,740 claims.
 
@@ -88,24 +143,33 @@ Two open 8B models, 24 places in Cork County and 30 in Dublin City, 972 drafts, 
 **Is the checker itself right?** A person labelled 40 claims from the text and the map and agreed with
 the map check on 37. The weaker part is the step that pulls claims out of the text: 23 of 40 exact,
 10 vaguer than the sentence, 7 wrong. Those counts use the strict
-reading, which drops any value the sentence has no words for. The numbers above use the loose reading,
+reading, which drops any value the sentence has no words for. The draft numbers above use the loose reading,
 which can add more detail than the text states. The person also built the project, so read this as a
 check and not as a gold standard.
 
 ### Can the map teach a model?
 
-A 4B model was trained with the checker as its reward, then tested on two councils it never trained on.
+A 4B model was trained with the checker as its reward, then tested on councils it never trained on.
 
-<p align="center"><img src="docs/figures/training.png" width="820" alt="Left: drafts with nothing to check fall from 80 percent to between 3 and 6 percent after training. Right: the share of right claims is not different from a blind guess before or after training."></p>
+<p align="center"><img src="docs/figures/training_loop.png" width="100%" alt="The training loop of 150 steps. A prompt goes to a 4B writer, which gives 8 drafts with a claim list, the map checker tests every claim, the reward pays or charges for it, and the GRPO update sends new weights back to the writer. Below, the councils are kept apart: 426 training prompts, 140 development prompts and 120 test prompts."></p>
 
-It learned to write claims that can be checked. It did not learn where it floods: before and after
-training, its claims are right about as often as a blind guess. Three reward designs are
-compared. The two simple ones let a model avoid checkable claims at little cost, and the
-[report](docs/REPORT.pdf) shows how the guarded one deals with that.
+<p align="center"><img src="docs/figures/test.png" width="820" alt="Results on Cork and Dublin. Left: drafts with nothing to check fall from 91 percent to between 10 and 19 percent after training. Right: the share of right claims is not different from a blind guess before or after training."></p>
 
-> [!NOTE]
-> The final test of the trained models on Cork, Dublin and Limerick is held back and has not been
-> scored. The training numbers here come from the development councils, Meath and Kildare.
+**It learned to write claims that can be checked.** On Cork and Dublin, drafts with nothing to check
+fall from 91% to 14% over three training seeds. Claims about places that do not exist fall from 29% to 1%.
+
+**It did not learn where it floods.** After training 15.7% of its claims are right, and a blind guess at
+the same claims would get 16.6%. It also makes many more claims, so the wrong ones go from 0.1 to 1.6
+per draft. The checker is still needed after training.
+
+Limerick, tested apart with fewer drafts, looks alike.
+
+**The reward decides what gets learned.** Three designs were compared. With the two simple ones a model
+can avoid checkable claims at little cost. The guarded one charges for that.
+
+<p align="center"><img src="docs/figures/reward.png" width="100%" alt="Three reward designs with their rule, their gap and what the model learned. The average claim score leaves uncheckable claims free, and 97 percent of claims become uncheckable. Pay above the base rate makes no claim cheaper than a wrong one, and the claim lines become unreadable. The guarded reward charges for both, and drafts with nothing to check fall from 91 to 14 percent."></p>
+
+The [report](docs/REPORT.pdf) has the full tables and the development councils.
 
 ## Quick start
 
@@ -174,7 +238,7 @@ and stay on your machine.
 | `floodcheck.labels` | A local page for labelling claims by hand, text first and map after, with hidden repeats and a scorer |
 | `floodcheck.reward` | The checker as a training reward, from place tables that need no GIS software, with its probes and base rates |
 | `floodcheck.rl_data`, `floodcheck.kaggle_rl`, `floodcheck.kaggle_tables` | Training prompts split by council, the GRPO job, and the place tables it is scored with |
-| `floodcheck.figures` | Draws the two figures on this page from the run files |
+| `floodcheck.figures` | Draws the result charts on this page from the run files |
 
 </details>
 
@@ -203,6 +267,7 @@ Nothing under `data/` is committed. Every file is fetched from its publisher by 
 | Climate action plans 2024-2029 | Cork County Council, Dublin City Council | public documents |
 
 Flood map data © Office of Public Works. Boundary data © Tailte Éireann. Waterways © OpenStreetMap contributors. River water bodies © Environmental Protection Agency.
+Icons in the pictures by [Streamline](https://www.streamlinehq.com), CC BY 4.0.
 
 ## Licence
 
