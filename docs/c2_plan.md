@@ -213,3 +213,10 @@ Planned later control: rejection-sampling fine-tuning on checker-approved drafts
   - Checker and person agree on the map for 37 of 40 [0.80, 0.97], 0.98 weighted. The 3 others are places only
     partly inside the mapped area: the checker says it cannot tell, the person says no flooding.
   - Repeated cards: 4 of 4 the same.
+* 1 Jan: the sealed test is opened and scored once. Questions, code and models were fixed before that.
+  Cork and Dublin, both prompts, 324 drafts per model, three seeds pooled:
+  1. Drafts with nothing checkable 91% to 14% [-85, -69 points]. Invented places 29% to 1% of claims.
+  2. Checkable claims are right 15.7%, a blind guess at the same claims 16.6% [-4.4, 3.1 points]. So it
+     did not learn where it floods, the same as on dev.
+  3. Wrong claims per draft 0.10 to 1.62, right ones 0.03 to 0.30. It says more of both.
+  Limerick (36 drafts per model): nothing checkable 78% to 0, blind guess gap -8.7 points [-26.3, 13.7].
